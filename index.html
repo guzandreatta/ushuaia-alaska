@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ushuaia ↔ Alaska</title>
+<meta name="claude:search" content="Juego 3D de manejo en tiempo real para cruzar América entre Ushuaia y Deadhorse, Alaska, por rutas reales, con relieve, lagos, pasto y montañas. Elegís vehículo y camino, manejás en tercera persona, y administrás dinero, nafta, hambre, sueño, baño e higiene con hoteles, paradores y camping. Road trip simulator, Panamericana, estilo GTA de mundo abierto.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+:root{--ink:#f4f1e8;--dim:#b9b5a6;--panel:rgba(18,22,28,.78);--line:rgba(255,255,255,.14);--acc:#ffc93c;--ok:#6fd08c;--bad:#ff6b5e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1117;color:var(--ink);font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:disabled{opacity:.4}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud>*{pointer-events:auto}
+#stats{position:absolute;left:8px;top:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:150px}
+#stats b{font-size:16px}
+#clock{color:var(--dim);font-size:12px}
+#money{color:var(--acc);font-weight:700;font-size:16px}
+.bar{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:13px}
+.bar i{flex:1;height:7px;background:rgba(255,255,255,.14);border-radius:4px;overflow:hidden;display:block;min-width:84px}
+.bar i u{display:block;height:100%;width:50%;background:var(--ok);border-radius:4px}
+#where{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px;text-align:center;max-width:46vw}
+#where small{display:block;color:var(--dim);font-size:12px}
+#btns{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+#btns button{min-width:84px;font-weight:600}
+#speedo{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);text-align:center;text-shadow:0 1px 4px #000}
+#speedo b{font-size:34px;font-variant-numeric:tabular-nums}
+#speedo small{display:block;color:var(--ink);opacity:.85}
+#junction{position:absolute;left:50%;top:74px;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:94vw}
+#junction button{padding:6px 10px;font-size:13px;text-align:left}
+#junction button.on{border-color:var(--acc);background:rgba(255,201,60,.22)}
+#junction button b{font-size:17px;margin-right:4px}
+#toast{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 14px;max-width:88vw;text-align:center;opacity:0;transition:opacity .3s}
+#toast.show{opacity:1}
+.pad{position:absolute;bottom:14px;display:flex;gap:10px}
+.pad button{width:72px;height:72px;border-radius:50%;font-size:26px;padding:0;background:rgba(18,22,28,.5)}
+.pad button.act{background:rgba(255,201,60,.35)}
+#padL{left:12px}#padR{right:12px}
+#lids{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+@media (hover:hover) and (pointer:fine){.pad{opacity:.35}}
+@media (max-width:640px){
+  #where{top:auto;bottom:158px;max-width:92vw;width:max-content}
+  #speedo{bottom:96px}
+  #junction{top:176px}
+  #toast{bottom:236px}
+  #btns button{min-width:76px}
+}
+</style>
+<div id="hud" class="hide">
+  <div id="stats">
+    <div><b id="day">Día 1</b> <span id="clock">08:00</span></div>
+    <div id="money">$0</div>
+    <div class="bar" title="Hambre">🍔<i><u id="bHun"></u></i></div>
+    <div class="bar" title="Sueño">😴<i><u id="bEne"></u></i></div>
+    <div class="bar" title="Baño">🚽<i><u id="bBla"></u></i></div>
+    <div class="bar" title="Higiene">🚿<i><u id="bHyg"></u></i></div>
+    <div class="bar" title="Nafta">⛽<i><u id="bFue"></u></i></div>
+  </div>
+  <div id="where"><span id="road">—</span><small id="near"></small><small id="goal"></small></div>
+  <div id="btns">
+    <button id="bMenu">Parar ☰</button>
+    <button id="bMap">Mapa</button>
+    <button id="bPilot">Piloto</button>
+  </div>
+  <div id="junction"></div>
+  <div id="toast"></div>
+  <div id="speedo"><b id="kmh">0</b> km/h<small id="pilotTxt"></small></div>
+  <div class="pad" id="padL"><button id="tL">◀</button><button id="tR">▶</button></div>
+  <div class="pad" id="padR"><button id="tB">▼</button><button id="tG">▲</button></div>
+</div>
+<div id="lids"></div>
+
+<style>
+.sheet{position:fixed;inset:0;background:rgba(6,8,12,.72);display:flex;align-items:center;justify-content:center;padding:12px}
+.card{background:#161b22;border:1px solid var(--line);border-radius:16px;padding:16px;width:min(520px,100%);max-height:100%;overflow:auto;touch-action:pan-y}
+.card h2{margin:0 0 4px;font-size:19px}
+.card p{margin:4px 0 10px;color:var(--dim)}
+.acts{display:grid;gap:8px}
+.acts button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:10px 12px}
+.acts button small{display:block;color:var(--dim)}
+.acts button em{font-style:normal;color:var(--acc);font-weight:700;white-space:nowrap}
+.row{display:flex;gap:8px;margin-top:12px}
+.row button{flex:1;font-weight:700}
+.primary{background:var(--acc)!important;color:#1b1606!important;border-color:transparent!important}
+</style>
+<div id="menu" class="sheet hide"><div class="card">
+  <h2 id="mTitle">Parada</h2><p id="mSub"></p>
+  <div class="acts" id="mActs"></div>
+  <div class="row"><button id="mClose" class="primary">Seguir viaje</button></div>
+</div></div>
+
+<style>
+#map{position:fixed;inset:0;background:#0f1722}
+#mapc{width:100%;height:100%;display:block;touch-action:none}
+#mapBtns{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+#mapBtns button{width:46px;height:46px;font-size:20px;padding:0}
+#mapInfo{position:absolute;left:10px;top:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;max-width:70vw}
+</style>
+<div id="map" class="hide">
+  <canvas id="mapc"></canvas>
+  <div id="mapInfo">Arrastrá para mover. Amarillo: autopistas · blanco: rutas · marrón: caminos · celeste: ferry</div>
+  <div id="mapBtns"><button id="mapX">✕</button><button id="mapIn">+</button><button id="mapOut">−</button><button id="mapMe">◎</button></div>
+</div>
+
+<style>
+#start{background:linear-gradient(rgba(6,8,12,.55),rgba(6,8,12,.8)),url(assets/ui_cover.jpg) center/cover #0d1117}
+#start .card{width:min(620px,100%);background:rgba(22,27,34,.86);backdrop-filter:blur(6px)}
+#logo{display:block;max-width:min(420px,90%);height:auto;margin:2px 0 8px}
+#start h1{margin:0;font-size:26px;letter-spacing:.3px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0 12px}
+.opts button{text-align:left;padding:10px}
+.opts button.on{border-color:var(--acc);background:rgba(255,201,60,.16)}
+.opts button small{display:block;color:var(--dim);margin-top:2px}
+#start h3{margin:10px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim)}
+#how{font-size:13px;color:var(--dim);margin:0;padding-left:18px}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .5s;display:flex;align-items:center;justify-content:center;font-size:18px;text-align:center;padding:20px}
+#fade.on{opacity:1;pointer-events:auto}
+</style>
+<div id="start" class="sheet"><div class="card">
+  <img id="logo" src="assets/ui_logo.png" alt="Ushuaia ↔ Alaska" onerror="this.remove();document.getElementById('h1').classList.remove('hide')">
+  <h1 id="h1" class="hide">Ushuaia ↔ Alaska</h1>
+  <p id="loadTxt">Cargando las rutas de América…</p>
+  <div id="startBody" class="hide">
+    <div class="row hide" id="contRow" style="margin:0 0 6px"><button id="bCont" class="primary">Continuar viaje</button></div>
+    <h3>Punto de partida</h3>
+    <div class="opts" id="oDir">
+      <button data-v="N" class="on"><b>Ushuaia → Deadhorse</b><small>De Tierra del Fuego al Ártico</small></button>
+      <button data-v="S"><b>Deadhorse → Ushuaia</b><small>Del Ártico al fin del mundo</small></button>
+    </div>
+    <h3>Escala del viaje</h3>
+    <div class="opts" id="oScale">
+      <button data-v="1" class="on"><b>Tamaño real</b><small>22.400 km de ruta · unas 220 h de manejo</small></button>
+      <button data-v="5"><b>Viaje corto 1:5</b><small>4.500 km de ruta · unas 45 h</small></button>
+      <button data-v="20"><b>Viaje exprés 1:20</b><small>1.100 km de ruta · unas 11 h</small></button>
+    </div>
+    <h3>Vehículo</h3>
+    <div class="opts" id="oVeh">
+      <button data-v="moto" class="on"><b>Moto</b><small>170 km/h · 4,5 L/100 · tanque 20 L · cansa más</small></button>
+      <button data-v="auto"><b>Auto</b><small>160 km/h · 7,5 L/100 · tanque 50 L</small></button>
+      <button data-v="camper"><b>Camper</b><small>120 km/h · 12 L/100 · tanque 80 L · cama y ducha</small></button>
+    </div>
+    <ul id="how">
+      <li>La escala achica el continente: manejás a velocidad normal, pero cada kilómetro de juego cuenta como varios reales en el reloj, la nafta y el cuentakilómetros.</li>
+      <li>Teclado: flechas o WASD, espacio frena, P piloto, M mapa, E parar. En el celular, los botones de abajo.</li>
+      <li>Frená para parar: hoteles en ciudades, paradores en ruta, camping fuera de las ciudades.</li>
+      <li>En el menú de parada podés cambiar la calidad gráfica.</li>
+    </ul>
+    <div class="row"><button id="bNew" class="primary">Empezar viaje nuevo</button></div>
+  </div>
+</div></div>
+<div id="fade"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
