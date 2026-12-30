@@ -174,7 +174,9 @@ const BIOME = {
 /* ---------- three (PBR) ---------- */
 const canvas = $('c');
 const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 700;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
+catch (e) { $('loadTxt').textContent = 'Este navegador no pudo iniciar los gráficos 3D (WebGL). Probá con otro navegador o dispositivo.'; throw e; }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
