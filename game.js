@@ -310,6 +310,7 @@ const VM = {
   bag: new THREE.MeshStandardMaterial({ color: 0x4a3622, roughness: 0.9 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.6, metalness: 0.4 }),
   cloth: new THREE.MeshStandardMaterial({ color: 0x2d3d57, roughness: 0.9 }),
+  seat: new THREE.MeshStandardMaterial({ color: 0x2a2623, roughness: 0.8 }),
   jacket: new THREE.MeshStandardMaterial({ color: 0x6f7f4c, roughness: 0.9 }),
   pack: new THREE.MeshStandardMaterial({ color: 0xe0801f, roughness: 0.85 }),
   pack2: new THREE.MeshStandardMaterial({ color: 0x2f6b4a, roughness: 0.85 }),
@@ -320,38 +321,90 @@ const VM = {
 const paintCache = {};
 const paint = c => paintCache[c] || (paintCache[c] = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.2, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.08 }));
 const wheelGeo = new Cy(1, 1, 0.3, 18).rotateZ(Math.PI / 2), rimGeo = new Cy(0.55, 0.55, 0.32, 12).rotateZ(Math.PI / 2), boxGeo = new B(1, 1, 1), headGeo = new THREE.SphereGeometry(0.2, 12, 10);
+/* vehículos con formas redondeadas: perfiles extruidos, cápsulas y toros. Las geometrías se comparten entre vehículos */
+const GC = new Map();
+const geoOf = (key, make) => { let g = GC.get(key); if (!g) GC.set(key, g = make()); return g; };
+/* perfil lateral (x hacia adelante, y arriba) extruido a lo ancho, con cantos redondeados */
+function profGeo(key, pts, width, bevel) {
+  return geoOf(key, () => {
+    const sh = new THREE.Shape(); pts.forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1])); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: width - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6 });
+    g.translate(0, 0, -(width - 2 * bevel) / 2); g.rotateY(Math.PI / 2); return g;
+  });
+}
+/* caja de cantos redondeados (ancho x, alto y, largo z) */
+function rboxGeo(w, h, d, r) {
+  return geoOf(`rb${w},${h},${d},${r}`, () => {
+    const sh = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r;
+    sh.moveTo(-x, -h / 2 + r); sh.lineTo(x, -h / 2 + r); sh.lineTo(x, y); sh.lineTo(-x, y); sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 3 });
+    g.translate(0, 0, -(d - 2 * r) / 2); return g;
+  });
+}
 function vehicleMesh(type, color) {
-  const g = new THREE.Group();
-  const box = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(boxGeo, mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  const wheel = (x, y, z, r) => { const m = new THREE.Mesh(wheelGeo, VM.tire); m.scale.set(1, r, r); m.position.set(x, y, z); m.castShadow = true; g.add(m); const rm = new THREE.Mesh(rimGeo, VM.rim); rm.scale.set(1, r, r); rm.position.set(x, y, z); g.add(rm); };
-  const P = paint(color);
+  const g = new THREE.Group(), P = paint(color);
+  const add = (geo, mat, x, y, z, shadow) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow !== false; g.add(m); return m; };
+  const rbox = (w, h, d, r, x, y, z, mat) => add(rboxGeo(w, h, d, r), mat, x, y, z);
+  const cap = (r, len, x, y, z, mat) => add(geoOf(`cp${r},${len}`, () => new THREE.CapsuleGeometry(r, len, 4, 10)), mat, x, y, z);
+  const wheel = (x, z, r, wd) => {
+    const t = add(geoOf(`ty${r},${wd}`, () => new THREE.TorusGeometry(r - wd / 2, wd / 2, 10, 22).rotateY(Math.PI / 2)), VM.tire, x, r, z);
+    add(geoOf(`rm${r},${wd}`, () => new Cy(r - wd + 0.015, r - wd + 0.015, wd * 0.4, 16).rotateZ(Math.PI / 2)), VM.rim, x, r, z, false); return t;
+  };
+  const lamp = (w, h, x, y, z, mat) => rbox(w, h, 0.08, 0.03, x, y, z, mat);
   if (type === 'moto') {
     const J = VM.jacket, K = VM.dark;
-    const mw = (z, r) => { const m = new THREE.Mesh(wheelGeo, VM.tire); m.scale.set(0.45, r, r); m.position.set(0, r, z); m.castShadow = true; g.add(m); const rm = new THREE.Mesh(rimGeo, VM.rim); rm.scale.set(0.47, r, r); rm.position.set(0, r, z); g.add(rm); };
-    mw(-0.8, 0.37); mw(0.72, 0.36);
-    box(0.3, 0.36, 0.72, 0, 0.56, -0.02, K); box(0.36, 0.26, 0.56, 0, 0.9, -0.2, P); box(0.3, 0.1, 0.72, 0, 0.86, 0.42, K);
-    box(0.09, 0.82, 0.09, 0, 0.74, -0.7, VM.rim).rotation.x = 0.36; box(0.17, 0.05, 0.46, 0, 0.79, -0.82, P); box(0.19, 0.05, 0.5, 0, 0.78, 0.74, P);
-    box(0.72, 0.05, 0.05, 0, 1.13, -0.52, K); box(0.2, 0.17, 0.1, 0, 1.0, -0.74, VM.head); box(0.34, 0.24, 0.05, 0, 1.22, -0.66, VM.glass).rotation.x = -0.35;
-    box(0.14, 0.07, 0.05, 0, 0.86, 0.99, VM.tail); box(0.09, 0.09, 0.62, 0.2, 0.44, 0.45, VM.rim);
+    wheel(0, -0.82, 0.37, 0.16); wheel(0, 0.74, 0.36, 0.18);
+    // cuadro, motor, tanque, asiento, horquilla, guardabarros, escape
+    rbox(0.3, 0.34, 0.6, 0.08, 0, 0.55, -0.05, K);
+    add(geoOf('tank', () => new THREE.SphereGeometry(0.24, 16, 12).scale(0.8, 0.62, 1.25)), P, 0, 0.93, -0.2);
+    rbox(0.3, 0.12, 0.74, 0.05, 0, 0.9, 0.42, VM.seat);
+    for (const s of [-1, 1]) { const f = cap(0.035, 0.74, s * 0.11, 0.72, -0.7, VM.rim); f.rotation.x = 0.4; }
+    add(geoOf('fend', () => new THREE.TorusGeometry(0.42, 0.045, 8, 14, 1.9).rotateY(Math.PI / 2).rotateX(-0.2)), P, 0, 0.37, -0.82).scale.set(2.2, 1, 1);
+    add(geoOf('fend', () => null), P, 0, 0.36, 0.74).scale.set(2.4, 1, 1);
+    const ex = cap(0.055, 0.62, 0.19, 0.5, 0.5, VM.rim); ex.rotation.x = Math.PI / 2 - 0.18;
+    const hb = cap(0.022, 0.68, 0, 1.14, -0.52, K); hb.rotation.z = Math.PI / 2;
+    add(geoOf('hl', () => new THREE.SphereGeometry(0.1, 12, 10)), VM.head, 0, 1.0, -0.76, false);
+    const ws = rbox(0.34, 0.3, 0.04, 0.015, 0, 1.24, -0.68, VM.glass); ws.rotation.x = -0.4;
+    lamp(0.14, 0.07, 0, 0.9, 0.82, VM.tail);
     // piloto
-    box(0.34, 0.22, 0.36, 0, 1.02, 0.3, VM.cloth);
-    for (const s of [-1, 1]) { box(0.14, 0.14, 0.5, s * 0.18, 0.98, 0.06, VM.cloth); box(0.12, 0.46, 0.12, s * 0.21, 0.7, -0.1, VM.cloth); box(0.13, 0.1, 0.26, s * 0.21, 0.46, -0.14, K); box(0.1, 0.1, 0.56, s * 0.25, 1.36, -0.22, J).rotation.x = 0.55; }
-    box(0.42, 0.6, 0.27, 0, 1.4, 0.2, J).rotation.x = -0.26;
-    const hd = new THREE.Mesh(headGeo, VM.white); hd.scale.setScalar(0.92); hd.position.set(0, 1.84, 0.04); hd.castShadow = true; g.add(hd); box(0.26, 0.1, 0.1, 0, 1.85, -0.12, VM.glass);
-    // mochila con bolsa de dormir y alforjas
-    box(0.44, 0.62, 0.3, 0, 1.44, 0.5, VM.pack).rotation.x = -0.2; box(0.3, 0.3, 0.1, 0, 1.36, 0.68, VM.pack2).rotation.x = -0.2; box(0.54, 0.19, 0.19, 0, 1.82, 0.56, VM.roll);
-    box(0.42, 0.24, 0.4, 0, 0.98, 0.84, VM.bag); for (const s of [-1, 1]) box(0.16, 0.3, 0.42, s * 0.28, 0.7, 0.62, K);
+    const hips = cap(0.15, 0.1, 0, 1.03, 0.3, VM.cloth); hips.rotation.z = Math.PI / 2;
+    for (const s of [-1, 1]) {
+      const th = cap(0.075, 0.36, s * 0.17, 0.98, 0.07, VM.cloth); th.rotation.x = Math.PI / 2 - 0.1;
+      const sh = cap(0.06, 0.34, s * 0.2, 0.72, -0.12, VM.cloth); sh.rotation.x = 0.15;
+      rbox(0.11, 0.1, 0.26, 0.04, s * 0.2, 0.47, -0.15, K);
+      const ua = cap(0.055, 0.26, s * 0.25, 1.5, 0.02, J); ua.rotation.x = 0.9;
+      const fa = cap(0.05, 0.26, s * 0.27, 1.28, -0.32, J); fa.rotation.x = 1.25;
+    }
+    const torso = cap(0.17, 0.36, 0, 1.38, 0.2, J); torso.rotation.x = -0.28;
+    add(geoOf('helm', () => new THREE.SphereGeometry(0.165, 16, 14)), VM.white, 0, 1.84, 0.03);
+    add(geoOf('visor', () => new THREE.SphereGeometry(0.168, 14, 10, 0, Math.PI * 2, 1.0, 0.75).rotateX(-Math.PI / 2)), VM.glass, 0, 1.84, 0.03, false);
+    // mochila, bolsa de dormir, alforjas
+    const bp = rbox(0.42, 0.6, 0.3, 0.1, 0, 1.45, 0.5, VM.pack); bp.rotation.x = -0.2;
+    const pk = rbox(0.3, 0.3, 0.12, 0.05, 0, 1.36, 0.68, VM.pack2); pk.rotation.x = -0.2;
+    const roll = cap(0.1, 0.36, 0, 1.83, 0.56, VM.roll); roll.rotation.z = Math.PI / 2;
+    rbox(0.42, 0.26, 0.4, 0.08, 0, 1.0, 0.86, VM.bag);
+    for (const s of [-1, 1]) rbox(0.17, 0.32, 0.44, 0.06, s * 0.29, 0.72, 0.64, K);
   } else if (type === 'camper') {
-    box(2.1, 1.7, 5.4, 0, 1.4, 0, VM.white); box(2.12, 0.28, 5.42, 0, 1.0, 0, P); box(1.9, 0.7, 0.06, 0, 1.78, -2.7, VM.glass); box(2.12, 0.5, 1.2, 0, 1.75, -1.7, VM.glass);
-    box(1.7, 0.35, 2.4, 0, 2.42, 0.6, VM.white); for (const s of [-1, 1]) { wheel(s, 0.42, -1.7, 0.42); wheel(s, 0.42, 1.7, 0.42); box(0.3, 0.16, 0.06, s * 0.75, 0.95, -2.71, VM.head); box(0.22, 0.3, 0.06, s * 0.85, 1.2, 2.71, VM.tail); }
+    add(profGeo('van', [[-2.6, 0.42], [-2.68, 0.62], [-2.68, 2.22], [-2.5, 2.38], [1.15, 2.38], [1.7, 2.22], [2.28, 1.46], [2.6, 1.32], [2.72, 0.95], [2.72, 0.5], [2.58, 0.4]], 2.06, 0.1), VM.white, 0, 0, 0);
+    add(profGeo('vanStripe', [[-2.69, 1.0], [-2.69, 1.24], [2.66, 1.24], [2.73, 1.0]], 2.09, 0.03), P, 0, 0, 0, false);
+    add(profGeo('vanGlass', [[1.2, 1.5], [1.2, 2.26], [1.66, 2.2], [2.22, 1.5]], 2.09, 0.03), VM.glass, 0, 0, 0, false);
+    rbox(1.8, 0.86, 0.03, 0.012, 0, 1.9, -2.07, VM.glass).rotation.x = 0.652;
+    for (const s of [-1, 1]) { rbox(0.03, 0.5, 1.5, 0.012, s * 1.035, 1.85, 1.2, VM.glass); wheel(s * 0.92, -1.75, 0.42, 0.24); wheel(s * 0.92, 1.7, 0.42, 0.24); lamp(0.34, 0.18, s * 0.72, 1.0, -2.81, VM.head); lamp(0.2, 0.34, s * 0.86, 1.25, 2.77, VM.tail); rbox(0.12, 0.16, 0.08, 0.03, s * 1.12, 1.62, -1.75, VM.white); }
+    rbox(1.7, 0.36, 2.6, 0.12, 0, 2.5, 0.7, VM.white); rbox(1.9, 0.14, 0.16, 0.05, 0, 0.5, -2.8, VM.dark); rbox(1.9, 0.14, 0.16, 0.05, 0, 0.5, 2.76, VM.dark); rbox(1.3, 0.5, 0.03, 0.012, 0, 1.8, 2.785, VM.glass);
   } else if (type === 'truck') {
-    box(2.3, 2.6, 6.5, 0, 2.0, 1.2, VM.white); box(2.2, 1.9, 1.8, 0, 1.5, -3.1, P); box(2.0, 0.7, 0.06, 0, 1.95, -4.0, VM.glass);
-    for (const s of [-1, 1]) { wheel(s * 1.05, 0.5, -3, 0.5); wheel(s * 1.05, 0.5, 3, 0.5); wheel(s * 1.05, 0.5, 1.6, 0.5); box(0.3, 0.18, 0.06, s * 0.8, 0.95, -4.01, VM.head); box(0.24, 0.24, 0.06, s * 0.9, 1.0, 4.46, VM.tail); }
+    add(profGeo('cab', [[-0.95, 0.5], [-0.95, 2.75], [-0.75, 2.9], [0.45, 2.9], [0.75, 2.7], [0.98, 1.85], [1.0, 0.55], [0.9, 0.45]], 2.3, 0.1), P, 0, 0, -3.3);
+    add(profGeo('cabGlass', [[0.5, 2.0], [0.5, 2.74], [0.78, 2.66], [1.0, 1.9]], 2.33, 0.02), VM.glass, 0, 0, -3.3, false);
+    rbox(2.4, 2.7, 6.6, 0.12, 0, 2.2, 1.2, VM.white); rbox(2.2, 0.3, 7.6, 0.08, 0, 0.75, 0.6, VM.dark);
+    for (const s of [-1, 1]) { wheel(s * 1.02, -3.3, 0.5, 0.3); wheel(s * 1.02, 2.2, 0.5, 0.3); wheel(s * 1.02, 3.4, 0.5, 0.3); lamp(0.32, 0.18, s * 0.8, 0.95, -4.41, VM.head); lamp(0.26, 0.24, s * 0.95, 1.0, 4.51, VM.tail); }
+    rbox(2.0, 0.78, 0.03, 0.012, 0, 2.27, -4.29, VM.glass).rotation.x = 0.26;
   } else {
-    box(1.8, 0.55, 4.2, 0, 0.68, 0, P); box(1.62, 0.5, 2.2, 0, 1.2, 0.2, VM.glass); box(1.64, 0.06, 2.1, 0, 1.47, 0.2, P);
-    box(1.66, 0.5, 0.1, 0, 1.2, -0.92, VM.glass);
-    if (color === 0xc21f1a) { box(1.3, 0.05, 1.5, 0, 1.56, 0.3, VM.dark); box(1.0, 0.28, 0.9, 0, 1.72, 0.35, VM.bag); }
-    for (const s of [-1, 1]) { wheel(s * 0.9, 0.35, -1.35, 0.35); wheel(s * 0.9, 0.35, 1.35, 0.35); box(0.36, 0.14, 0.06, s * 0.62, 0.78, -2.11, VM.head); box(0.3, 0.14, 0.06, s * 0.66, 0.8, 2.11, VM.tail); }
+    add(profGeo('car', [[-1.98, 0.3], [-2.08, 0.48], [-2.06, 0.88], [-1.92, 1.02], [-1.46, 1.42], [-0.3, 1.47], [0.36, 1.43], [1.06, 0.99], [1.86, 0.87], [2.07, 0.72], [2.09, 0.46], [1.96, 0.3]], 1.78, 0.06), P, 0, 0, 0);
+    rbox(1.46, 0.5, 0.03, 0.012, 0, 1.275, 1.735, VM.glass).rotation.x = -0.855; rbox(1.5, 0.76, 0.03, 0.012, 0, 1.275, -0.745, VM.glass).rotation.x = 1.009;
+    add(profGeo('carGlass', [[-1.86, 1.03], [-1.45, 1.4], [-0.3, 1.445], [0.34, 1.405], [0.99, 1.0]], 1.8, 0.05), VM.glass, 0, 0, 0, false);
+    for (const x of [-0.42, -1.5]) rbox(1.82, 0.42, 0.09, 0.03, 0, 1.22, -x - 0.2, P);
+    rbox(1.7, 0.16, 0.14, 0.05, 0, 0.42, -2.1, VM.dark); rbox(1.7, 0.16, 0.14, 0.05, 0, 0.42, 2.09, VM.dark); rbox(0.9, 0.12, 0.06, 0.02, 0, 0.64, -2.15, VM.dark);
+    for (const s of [-1, 1]) { wheel(s * 0.8, -1.32, 0.34, 0.22); wheel(s * 0.8, 1.3, 0.34, 0.22); lamp(0.42, 0.15, s * 0.6, 0.78, -2.12, VM.head); lamp(0.3, 0.16, s * 0.64, 0.86, 2.11, VM.tail); rbox(0.1, 0.1, 0.16, 0.03, s * 0.98, 1.06, -0.75, P); }
+    if (color === 0xc21f1a) { for (const z of [-0.35, 0.75]) rbox(1.5, 0.05, 0.06, 0.02, 0, 1.56, z, VM.dark); rbox(1.05, 0.3, 0.95, 0.1, 0, 1.74, 0.2, VM.bag); }
   }
   return g;
 }
@@ -1404,9 +1457,10 @@ function loop(now) {
       car.rotation.order = 'YXZ'; car.position.set(px, carY, pz); car.rotation.y = -heading; car.rotation.x = carPitch; car.rotation.z = moto ? -steer * clamp(sp / 25, 0, 1) * 0.5 : 0;
       const back = (S.veh === 'camper' ? 10.5 : moto ? 5.4 : 7.5) + sp * 0.04, up = (S.veh === 'camper' ? 4.2 : moto ? 2.5 : 3.1) + sp * 0.015;
       V1.set(px - fx * back, carY + up, pz - fz * back);
+      if (window.__camSide) V1.set(px + fz * 5 + fx * 3.2, carY + 1.6, pz - fx * 5 + fz * 3.2);
       if (camSnap) { camPos.copy(V1); camSnap = false; } else camPos.lerp(V1, clamp(dt * 5, 0, 1));
       const cg = groundY(camPos.x, camPos.z) + 1.1; if (camPos.y < cg) camPos.y = cg;
-      camera.position.copy(camPos); camLook.set(px + fx * 7, carY + 1.3, pz + fz * 7); camera.lookAt(camLook);
+      camera.position.copy(camPos); camLook.set(px + fx * 7, carY + 1.3, pz + fz * 7); if (window.__camSide) camLook.set(px, carY + 0.9, pz); camera.lookAt(camLook);
       terrainH(px, pz, 8); waterY = lerp(waterY, TI.water, clamp(dt * 0.5, 0, 1)); if (Math.abs(waterY - TI.water) > 20) waterY = TI.water; water.position.set(px, waterY, pz);
       $('lids').style.opacity = S.ene < 12 && !paused ? clamp(0.75 * (0.5 + 0.5 * Math.sin(now / 900)) * (1 - S.ene / 12) + 0.1, 0, 0.85) : 0;
     }
