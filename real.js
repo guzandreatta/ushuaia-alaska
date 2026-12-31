@@ -253,7 +253,7 @@ export function rutaReal(mat, ripio) {
     sh.fragmentShader = `uniform sampler2D uD; uniform float uMoj, uNie; varying vec3 vW; varying vec2 vR; float gG;\n#define RIPIO ${ripio ? 1 : 0}\n` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
   { vec3 g = texture2D(uD, vW.xz / 7.0).rgb, m = texture2D(uD, vW.zx / 61.0 + 0.3).rgb, n = texture2D(uD, vW.xz / 2.3).rgb; float b = min(vR.x, 1.0 - vR.x);
-    float carril = abs(abs(vR.x - 0.5) - 0.25), huella = 1.0 - smoothstep(0.025, 0.075, abs(carril - 0.095)); // dos huellas por carril
+    float carril = abs(abs(vR.x - 0.5) - 0.25), huella = exp(-pow((carril - 0.095 + (m.b - 0.5) * 0.03) / 0.05, 2.0)); // dos huellas por carril, de borde difuso
     vec3 c = diffuseColor.rgb; float edge = b + (g.g - 0.5) * 0.05 + (n.b - 0.5) * 0.03;
 #if RIPIO
     c *= mix(1.22, 0.74, huella * (0.55 + 0.6 * m.g)); c *= 0.72 + 0.56 * g.g; c *= 0.8 + 0.4 * n.b; gG = 0.97;
@@ -263,12 +263,12 @@ export function rutaReal(mat, ripio) {
     float gasto = smoothstep(0.36, 0.7, g.g * 0.55 + n.b * 0.3 + m.g * 0.3 - 0.08);
     c = mix(c, vec3(gris), pint * gasto * 0.85); c = mix(c, c * vec3(0.8, 0.78, 0.72), pint);
     float base = 1.0 - pint * (1.0 - gasto);
-    c *= mix(1.0, 0.72 + 0.62 * m.g, base); c *= mix(1.0, 0.8, huella * base); c *= mix(1.0, 0.82 + 0.36 * n.b, base);
+    c *= mix(1.0, 0.72 + 0.62 * m.g, base); c *= mix(1.0, 0.9, huella * base * smoothstep(0.25, 0.7, m.g + (g.b - 0.5) * 0.4)); c *= mix(1.0, 0.82 + 0.36 * n.b, base);
     float parche = step(0.66, texture2D(uD, floor(vec2(vR.x * 2.0, vR.y * 1.7)) * vec2(0.37, 0.113) + 0.05).g) * step(0.06, b);  // bacheos más oscuros
     c *= mix(1.0, 0.74, parche * base);
     c *= mix(0.32, 1.0, g.r);                                                        // grietas
     float polvo = (1.0 - smoothstep(0.0, 0.085, edge)) * 0.75 + smoothstep(0.58, 0.85, m.g) * 0.18;
-    c = mix(c, vec3(0.2, 0.17, 0.13) * (0.7 + 0.6 * n.b), clamp(polvo, 0.0, 0.85)); gG = mix(0.93, 0.68, huella * base * (1.0 - polvo));
+    c = mix(c, vec3(0.2, 0.17, 0.13) * (0.7 + 0.6 * n.b), clamp(polvo, 0.0, 0.85)); gG = mix(0.93, 0.85, huella * base * (1.0 - polvo));
     diffuseColor.a *= smoothstep(-0.012, 0.004, edge);
 #endif
     float charco = uMoj * smoothstep(0.56, 0.66, m.g + 0.12 * huella) * step(0.03, b); c *= mix(1.0, 0.55, uMoj); c = mix(c, c * 0.6, charco); gG = mix(gG, 0.34, uMoj * 0.75); gG = mix(gG, 0.04, charco);
