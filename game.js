@@ -273,22 +273,25 @@ const GEO = {
   rock: merge([part(new THREE.DodecahedronGeometry(0.9, 0), 0x86827a, 0, 0.35, 0, 1, 0.7, 1)]),
   station: merge([part(new B(14, 4, 8), 0xe8dcc0, 0, 2, 0), part(new B(14.6, 0.5, 8.6), 0xc0392b, 0, 4.2, 0), part(new B(11, 0.4, 9), 0xc0392b, 0, 5, -11), part(new B(0.4, 5, 0.4), 0xdddddd, -5, 2.5, -14), part(new B(0.4, 5, 0.4), 0xdddddd, 5, 2.5, -14), part(new B(0.5, 9, 0.5), 0xdddddd, 10, 4.5, -12), part(new B(3.4, 2, 0.5), 0xffc93c, 10, 9, -12)])
 };
-GEO.cornisa = part(new B(1, 1, 1).translate(0, 0.5, 0), 0x77746c); GEO.chim = merge([part(new B(1, 1, 1).translate(0, 0.5, 0), 0x6b5a50), part(new B(1.25, 0.08, 1.25), 0x4b4843, 0, 0.96, 0)]);
+GEO.losa = part(new B(1, 1, 1).translate(0, 0.5, 0), 0xa9a498); GEO.cornisa = part(new B(1, 1, 1).translate(0, 0.5, 0), 0x77746c); GEO.chim = merge([part(new B(1, 1, 1).translate(0, 0.5, 0), 0x6b5a50), part(new B(1.25, 0.08, 1.25), 0x4b4843, 0, 0.96, 0)]);
 GEO.poste = merge([part(new Cy(0.1, 0.15, 9.4, 8), 0x5a4a3a, 0, 4.2, 0), part(new B(2.2, 0.12, 0.1), 0x4c4034, 0, 8.3, 0.12), ...[-1, 0, 1].map(s => part(new Cy(0.045, 0.06, 0.2, 6), 0x7d8a86, s, 8.46, 0.12)), part(new B(0.05, 1.1, 0.05).rotateZ(0.75), 0x4c4034, 0.4, 7.95, 0.12), part(new B(0.05, 1.1, 0.05).rotateZ(-0.75), 0x4c4034, -0.4, 7.95, 0.12)]);
 GEO.mojon = merge([part(new B(0.11, 1.15, 0.05), 0xd9d8d2, 0, 0.42, 0), part(new B(0.115, 0.16, 0.055), 0x15161a, 0, 0.84, 0), part(new B(0.06, 0.1, 0.065), 0xc22a1a, 0, 0.84, 0)]);
 BCOL.forEach((c, i) => { GEO['b' + i] = buildingGeo(); });
-{ const g = new B(1, 1, 1).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0) p.setZ(i, 0); p.setY(i, p.getY(i) + 0.5); } g.computeVertexNormals(); GEO.techo = g; }
+{ const g = new B(1, 1, 1).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0) p.setZ(i, 0); p.setY(i, p.getY(i) + 0.5); } g.computeVertexNormals(); GEO.gablete = g; // el triángulo del frente va aparte, con el color de la pared; el techo son solo las dos aguas y la base
+  const nn = g.attributes.normal, idx = []; for (let i = 0; i < nn.count; i += 3) if (Math.abs(nn.getX(i)) < 0.9) idx.push(i, i + 1, i + 2);
+  const t = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) { const a = g.attributes[k], q = a.itemSize; t.setAttribute(k, new THREE.Float32BufferAttribute(idx.flatMap(i => Array.from(a.array.slice(i * q, i * q + q))), q)); } GEO.techo = t; }
 for (const [k, u0, u1, v1] of [['c1', 0.25, 0.6, 0.16], ['c2', 0.25, 0.6, 0.31], ['g1', 0, 1, 0.16], ['g2', 0, 1, 0.31]]) { // casas y galpones: 1 o 2 filas de ventanas de la misma fachada
   const g = buildingGeo(), uv = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < uv.count; i++) if (Math.abs(n.getY(i)) < 0.5) uv.setXY(i, lerp(u0, u1, uv.getX(i)), uv.getY(i) * v1); GEO[k] = g;
 } // techo a dos aguas
-const CAP = { conifer: 3200, broadleaf: 3200, lejos: 3200, palm: 900, cactus: 500, shrub: 2600, rock: 1300, b0: 500, b1: 500, b2: 500, b3: 500, b4: 500, b5: 500, techo: 3000, c1: 2500, c2: 2000, g1: 700, g2: 700, station: 6, cornisa: 4500, chim: 1800, poste: 90, mojon: 160 };
+const CAP = { conifer: 3200, broadleaf: 3200, lejos: 3200, palm: 900, cactus: 500, shrub: 2600, rock: 1300, b0: 500, b1: 500, b2: 500, b3: 500, b4: 500, b5: 500, techo: 3000, c1: 2500, c2: 2000, g1: 700, g2: 700, station: 6, cornisa: 5000, losa: 9000, gablete: 4200, chim: 1800, poste: 90, mojon: 160 };
 if (!isMobile) { CAP.lejos = 4200; for (let i = 0; i < 6; i++) CAP['b' + i] = 700; CAP.techo = 4200; }
 const inst = {}, casaMat = REAL.fachada(new THREE.MeshStandardMaterial({ roughness: 0.85 }));
 for (const k in CAP) {
   let mat = vcMat;
   if (k[0] === 'b' && k.length === 2) mat = REAL.fachada(new THREE.MeshStandardMaterial({ color: BCOL[+k[1]], roughness: 0.85 }));
   else if (k.length === 2) mat = casaMat;
-  if (k === 'techo') mat = REAL.techoReal();
+  if (k === 'techo') { mat = REAL.techoReal(); mat.side = THREE.DoubleSide; }
+  if (k === 'gablete') mat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
   if (k === 'shrub') [GEO.shrub, mat] = REAL.arbusto();
   if (k === 'rock') [GEO.rock, mat] = REAL.roca();
   const mesh = new THREE.InstancedMesh(GEO[k], mat, CAP[k]);
@@ -1077,6 +1080,13 @@ function paradores(e) {
   return e.par = out;
 }
 
+const estaciones = []; // dónde está dibujado cada parador cercano (lo llena buildProps)
+const enParador = () => estaciones.some(q => Math.hypot(q[0] - px, q[1] - pz) < 60);
+function paradorAdelante(max) { // el próximo parador en el sentido de marcha, si está a menos de max metros de juego
+  if (!nav || nav.dist > 25) return null; let best = null;
+  for (const s of paradores(nav.e)) { const d = (s - nav.s) * nav.dir / WK; if (d > 0 && d < max && (!best || d < best.d)) best = { e: nav.e, s, d }; } return best;
+}
+
 /* ---------- escenografía ---------- */
 let lastPropX = 1e9, lastPropZ = 1e9;
 const CCOL = [0xe6dfd0, 0xc9b182, 0x8d9ea8, 0xa96a50, 0x8c9b80, 0xcfcabd, 0x8e4a40, 0x74869a, 0xd8cba6, 0x80654c].map(c => new THREE.Color(c));
@@ -1108,14 +1118,14 @@ function buildZona(mask, mk) { // ciudad real: calles, edificios y lugares (solo
   }
   ZONA.d.edif.forEach(([lon, lat, w, d, rot, h], i) => {
     const x = LX(lon), z = LZ(lat); if (Math.hypot(x - px, z - pz) > 1400) return;
-    const ap = apoyo(x, z, rot, w, d, 0, 7); if (!ap) return; const y = ap.y, base = 0.5 + 0.07 * Math.max(w, d), t = inst.techo, chico = w * d < 260 && h < 9; // base enterrada: la ciudad está en pendiente
+    const ap = apoyo(x, z, rot, w, d, 0, 7); if (!ap) return; const y = ap.y, base = 0.5 + 0.07 * Math.max(w, d), chico = w * d < 260 && h < 9; // base enterrada: la ciudad está en pendiente
     const tipo = h >= 9 ? 'b' + i % 6 : (Math.max(w, d) > 18 ? 'g' : 'c') + (h < 5 ? 1 : 2), m = inst[tipo]; if (m.n >= m.cap) return;
     put(tipo, x, z, rot, w, h + base, d, y - base); zocalo(x, z, rot, w, d, y - base, ap.mn); if (h < 9) m.mesh.setColorAt(m.n - 1, CCOL[Math.floor(hash(i, 1, 1) * CCOL.length)]); mask.add(mk(x, z));
-    if (h >= 9) azotea(x, z, rot, w, d, y + h, i);
+    if (h >= 9) volumenes(tipo, x, z, rot, w, d, y, h, i);
     else if (chico && hash(i, 5, 5) < 0.6) { const u = (hash(i, 6, 6) - 0.5) * 0.6, L = Math.max(w, d) * u, g = rot + (w < d ? Math.PI / 2 : 0); put('chim', x + Math.cos(g) * L, z - Math.sin(g) * L, rot, 0.55, 1.3, 0.55, y + h + Math.min(w, d) * 0.22); }
-    if (chico && t.n < t.cap) { put('techo', x, z, rot + (w < d ? Math.PI / 2 : 0), Math.max(w, d) + 0.7, Math.min(w, d) * 0.32, Math.min(w, d) + 0.8, y + h - 0.02); t.mesh.setColorAt(t.n - 1, TCOL[Math.floor(hash(i, 2, 2) * TCOL.length)]); }
+    if (h < 9 && Math.min(w, d) < 34) dosAguas(x, z, rot, w, d, y + h, chico ? 0.32 : 0.14, 0.7, i, CCOL[Math.floor(hash(i, 1, 1) * CCOL.length)]); // galpones: poca pendiente
   });
-  for (const k of ['techo', 'c1', 'c2', 'g1', 'g2']) if (inst[k].mesh.instanceColor) inst[k].mesh.instanceColor.needsUpdate = true;
+  for (const k of ['techo', 'gablete', 'c1', 'c2', 'g1', 'g2']) if (inst[k].mesh.instanceColor) inst[k].mesh.instanceColor.needsUpdate = true;
 }
 /* piso de un edificio según el terreno que pisa (con margen alrededor); null si hay demasiada pendiente o agua */
 function apoyo(x, z, rot, w, d, margen, tope) {
@@ -1125,15 +1135,36 @@ function apoyo(x, z, rot, w, d, margen, tope) {
 }
 /* zócalo de hormigón que baja hasta el suelo en el lado más bajo de la ladera */
 function zocalo(x, z, rot, w, d, y, mn) { if (mn - 0.3 < y) put('cornisa', x, z, rot, w + 0.12, y - mn + 0.6, d + 0.12, mn - 0.5); }
-function azotea(x, z, rot, w, d, y, i) { // cornisa y cajas de tanque o escalera
-  put('cornisa', x, z, rot, w + 0.5, 0.34, d + 0.5, y - 0.1); const c = Math.cos(rot), s = Math.sin(rot), u = (hash(i, 7, 7) - 0.5) * w * 0.5, k = (hash(i, 8, 8) - 0.5) * d * 0.5;
-  put('chim', x + u * c + k * s, z - u * s + k * c, rot, 1.6 + 1.6 * hash(i, 9, 9), 1.5 + hash(i, 10, 10), 2.2, y);
+/* volumen de los edificios altos: cornisa, piso retirado, tanque, balcones o molduras por piso, y entrada con alero. y: nivel del piso; h: alto */
+function dosAguas(x, z, rot, w, d, y, pend, vuelo, i, color) {
+  const t = inst.techo, g = inst.gablete, a = Math.max(w, d), b = Math.min(w, d), gi = rot + (w < d ? Math.PI / 2 : 0); if (t.n >= t.cap || g.n >= g.cap) return;
+  put('techo', x, z, gi, a + vuelo, b * pend, b + vuelo, y - 0.02); t.mesh.setColorAt(t.n - 1, TCOL[Math.floor(hash(i, 2, 2) * TCOL.length)]);
+  put('gablete', x, z, gi, a - 0.02, (b * pend) * b / (b + vuelo), b, y - 0.06); g.mesh.setColorAt(g.n - 1, color);
+}
+function volumenes(tipo, x, z, rot, w, d, y, h, i) {
+  const c = Math.cos(rot), s = Math.sin(rot), en = (u, k) => [x + u * c + k * s, z - u * s + k * c], caja = (t, u, k, sx, sy, sz, yy) => { const q = en(u, k); put(t, q[0], q[1], rot, sx, sy, sz, yy); }, H = q => hash(i, q, 7);
+  let top = y + h; caja('cornisa', 0, 0, w + 0.5, 0.34, d + 0.5, top - 0.1);
+  let tu = (H(1) - 0.5) * w * 0.4, tk = (H(2) - 0.5) * d * 0.4;
+  if (H(3) < 0.6 && Math.min(w, d) > 8) { // último piso retirado
+    const a = w * (0.45 + 0.25 * H(4)), b = d * (0.45 + 0.25 * H(5)), base = 0.5 + 0.07 * Math.max(a, b); tu = (H(1) - 0.5) * (w - a) * 0.8; tk = (H(2) - 0.5) * (d - b) * 0.8;
+    caja(tipo, tu, tk, a, 2.9 + base, b, top - base); top += 2.9; caja('cornisa', tu, tk, a + 0.4, 0.26, b + 0.4, top - 0.08);
+  }
+  caja('chim', tu, tk, 1.6 + 1.6 * H(6), 1.5 + H(8), 2.2, top);
+  if (Math.hypot(x - px, z - pz) > 650) return;
+  const pisos = Math.max(1, Math.floor(h / 2.9 + 0.25)), fh = h / pisos, balc = H(9) < 0.5 && pisos < 12, lx = w >= d, L = lx ? w : d, F = (lx ? d : w) / 2, n = Math.min(pisos, 14); // mismos pisos que dibuja la fachada
+  for (let p = 1; p < n; p++) {
+    if (!balc) { caja('losa', 0, 0, w + 0.22, 0.16, d + 0.22, y + p * fh - 0.08); continue; }
+    for (const lado of [1, -1]) { const m = L > 16 ? 2 : 1, an = L / m * 0.62; for (let q = 0; q < m; q++) { const u = m > 1 ? (q - 0.5) * L / 2 : 0, k = lado * (F + 0.55), k2 = lado * (F + 1.08);
+      if (lx) { caja('losa', u, k, an, 0.14, 1.15, y + p * fh); caja('losa', u, k2, an, 0.82, 0.08, y + p * fh); } else { caja('losa', k, u, 1.15, 0.14, an, y + p * fh); caja('losa', k2, u, 0.08, 0.82, an, y + p * fh); } } }
+  }
+  const lado = H(10) < 0.5 ? 1 : -1, e = Math.min(5, L * 0.4), k = lado * (F + 0.9); // alero de la planta baja
+  if (lx) caja('losa', 0, k, e, 0.2, 1.9, y + Math.min(fh, 3) - 0.1); else caja('losa', k, 0, 1.9, 0.2, e, y + Math.min(fh, 3) - 0.1);
 }
 /* al costado de la ruta: mojones con reflectivo y tendido eléctrico. La posición sale de los metros de la ruta, así no cambia al rearmar la escena */
 const cables = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x16171a })); cables.frustumCulled = false; scene.add(cables);
 function libre(x, z, r) { for (const q of solidos.get(Math.floor(x / 40) * 8192 + Math.floor(z / 40)) || []) { if (q.r) continue; const dx = x - q.x, dz = z - q.z; if (Math.abs(dx * q.c - dz * q.s) < q.hx + r && Math.abs(dx * q.s + dz * q.c) < q.hz + r) return false; } return true; }
 function costados() {
-  const P = new Map(), cab = [];
+  const P = new Map(), cab = [], ya = { mojon: [], poste: [] };
   for (const p of pieces.values()) {
     if (p.e.cls > 1 || segDist(px, pz, p.xs[0], p.zs[0], p.xs[p.n], p.zs[p.n]) > 1100) continue;
     const a = p.e.cum[p.i] / WK, b = p.e.cum[p.i + 1] / WK, hw = ROADW[p.e.cls] / 2;
@@ -1142,6 +1173,7 @@ function costados() {
       const x = lerp(p.xs[q], p.xs[q + 1], f) - tz * off * g, z = lerp(p.zs[q], p.zs[q + 1], f) + tx * off * g; if (Math.hypot(x - px, z - pz) > 1000) continue;
       if (tipo === 'poste' && hash(p.eid, Math.floor(k / 25), 77) < 0.35) continue;
       const y = groundY(x, z); if (y < TI.water + 0.4 || TI.d < TI.hw + 1 || !libre(x, z, 1.2)) continue; // ni en el agua, ni sobre otra ruta, ni dentro de una casa
+      if (ya[tipo].some(q => Math.hypot(q[0] - x, q[1] - z) < 24)) continue; ya[tipo].push([x, z]); // donde se juntan dos tramos no se repiten
       const n0 = inst[tipo].n; put(tipo, x, z, Math.atan2(-tx, -tz), 1, 1, 1, y); if (inst[tipo].n === n0) continue;
       if (tipo === 'poste') { P.set(p.eid + ':' + k, [x, y, z, -tz, tx]); if (Math.hypot(x - px, z - pz) < 600) solido({ x, z, r: 0.18 }, 1); }
     }
@@ -1154,7 +1186,7 @@ function costados() {
 }
 function buildProps() {
   propsDirty = false; lastPropX = px; lastPropZ = pz;
-  for (const k in inst) inst[k].n = 0; solidos.clear();
+  for (const k in inst) inst[k].n = 0; solidos.clear(); estaciones.length = 0;
   const mask = new Set(), coarse = new Set();
   const mk = (x, z) => (Math.floor(x / 14) + 4096) * 8192 + Math.floor(z / 14) + 4096;
   const ck = (x, z) => (Math.floor(x / 250) + 512) * 1024 + Math.floor(z / 250) + 512;
@@ -1173,6 +1205,7 @@ function buildProps() {
       const u = (s - e.cum[p.i]) / (e.cum[p.i + 1] - e.cum[p.i]) * p.n, k = clamp(Math.floor(u), 0, p.n - 1), f = u - k;
       const x = lerp(p.xs[k], p.xs[k + 1], f), z = lerp(p.zs[k], p.zs[k + 1], f), tx = (p.xs[k + 1] - p.xs[k]) / p.sl[k], tz = (p.zs[k + 1] - p.zs[k]) / p.sl[k];
       const off = ROADW[e.cls] / 2 + 24;
+      estaciones.push([x - tz * off, z + tx * off]);
       put('station', x - tz * off, z + tx * off, Math.atan2(-tz, tx), 1, 1, 1, lerp(p.ys[k], p.ys[k + 1], f) - 0.2);
       for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) mask.add(mk(x - tz * off + a * 14, z + tx * off + b * 14));
     }
@@ -1209,7 +1242,7 @@ function buildProps() {
         const bw = 9 + hash(cx, cy, k + 60) * 12, bd = 9 + hash(cx, cy, k + 70) * 12, br = Math.floor(hash(cx, cy, k + 50) * 4) * Math.PI / 2 + 0.2; let x, z, ap = null;
         for (let q = 0; q < 14 && !ap; q++) { x = x0 + hash(cx, cy, k * 3 + 11 + q * 977) * wX; z = z0 - hash(cx, cy, k * 3 + 12 + q * 977) * wZ; if (!mask.has(mk(x, z)) && libre(x, z, Math.max(bw, bd) * 0.6)) ap = apoyo(x, z, br, bw, bd, 3, 4); }
         if (!ap) continue; const by = ap.y; // busca un lugar plano y seco dentro de la celda
-        put('b' + Math.floor(hash(cx, cy, k + 80) * 6), x, z, br, bw, hh, bd, by - 0.8); zocalo(x, z, br, bw, bd, by - 0.8, ap.mn); azotea(x, z, br, bw, bd, by - 0.8 + hh, cx * 31 + cy * 7 + k);
+        put('b' + Math.floor(hash(cx, cy, k + 80) * 6), x, z, br, bw, hh, bd, by - 0.8); zocalo(x, z, br, bw, bd, by - 0.8, ap.mn); volumenes('b' + Math.floor(hash(cx, cy, k + 80) * 6), x, z, br, bw, bd, by - 0.8 + 0.5 + 0.07 * Math.max(bw, bd), hh - 0.5 - 0.07 * Math.max(bw, bd), cx * 31 + cy * 7 + k);
       }
     }
     if (!(ELEV.on && zonaAt(clat, clon) === 1)) for (let pi = 0; pi < b.props.length; pi++) {
@@ -1362,8 +1395,8 @@ function updateSlowHud() {
   $('road').textContent = (offroad ? 'Fuera de ruta' : roadLabel(nav.e)) + (country ? ' · ' + country : '');
   let txt = np ? (cityNow ? 'En ' + np.p.name : `${np.p.name} a ${Math.round(np.d / 1000)} km`) : '';
   if (nav && !offroad) { // próximo parador en el sentido de marcha
-    let best = 1e12; for (const s of paradores(nav.e)) { const d = (s - nav.s) * nav.dir; if (d > -300 && d < best) best = d; }
-    if (best < 1e11) txt += best < 400 * WK ? ' · Parador acá' : ` · Parador en ${Math.round(best / 1000)} km`;
+    let best = 1e12; for (const s of paradores(nav.e)) { const d = (s - nav.s) * nav.dir; if (d > 0 && d < best) best = d; }
+    if (enParador()) txt += ' · Parador acá'; else if (best < 1e11) txt += best < 1000 * WK ? ` · Parador a ${Math.max(50, Math.round(best / WK / 50) * 50)} m` : ` · Parador en ${Math.round(best / 1000)} km`;
   }
   $('near').textContent = txt;
   $('goal').textContent = `${ENDS[S.dir].name}: ${Math.round(remainingM() / 1000).toLocaleString('es-UY')} km por ruta`;
@@ -1441,7 +1474,7 @@ function ferryOptions() {
   if (!nav) return [];
   const out = [], seenDest = new Set();
   for (const node of [nav.e.a, nav.e.b]) {
-    if (Math.hypot(LX(nodeLon[node]) - px, LZ(nodeLat[node]) - pz) > 900) continue;
+    if (Math.hypot(LX(nodeLon[node]) - px, LZ(nodeLat[node]) - pz) > 250) continue; // el ferry se toma en el muelle
     const seen = new Set([node]), queue = [[node, 0]];
     while (queue.length) {
       const [n, len] = queue.shift();
@@ -1463,7 +1496,7 @@ function teleportToNode(node) {
 function buildMenu() {
   const acts = $('mActs'); acts.innerHTML = '';
   const veh = VEH[S.veh], k = priceK(), sm = smelly();
-  const atPar = nav && nav.dist < 60 && paradores(nav.e).some(s => Math.abs(s - nav.s) < 450 * WK);
+  const atPar = enParador();
   const city = cityNow, offroad = !nav || nav.dist > 30;
   $('mTitle').textContent = city ? city.name : atPar ? 'Parador de ruta' : 'Al costado del camino';
   $('mSub').textContent = `Día ${dayNum(S.t)}, ${fmtClock(S.t)} · ${money(S.money)} · ${country || ''}` + (sm > 1 ? ' · Recargo por olor: +40%' : '');
@@ -1518,9 +1551,9 @@ function backToRoad() {
   const sn = snapToNetwork(curLat(), curLon()); if (!sn) return;
   placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn);
 }
-let stopping = false;
-function requestStop() { if (!running || paused) return; pilotOff(); if (Math.abs(v) < 0.5) openMenu(); else { stopping = true; toast('Frenando para parar…', 1500); } }
-function openMenu() { stopping = false; v = 0; paused = true; updateSlowHud(); buildMenu(); $('menu').classList.remove('hide'); }
+let stopping = false, paradaEn = null; // paradaEn: parador al que se llega antes de frenar
+function requestStop() { if (!running || paused) return; pilotOff(); if (Math.abs(v) < 0.5) openMenu(); else { stopping = true; paradaEn = enParador() || v < 0 ? null : paradorAdelante(400); toast(paradaEn ? `Parás en el parador, a ${Math.max(10, Math.round(paradaEn.d / 10) * 10)} m` : 'Frenando para parar…', 2200); } }
+function openMenu() { stopping = false; paradaEn = null; v = 0; paused = true; updateSlowHud(); buildMenu(); $('menu').classList.remove('hide'); }
 function closeMenu() { $('menu').classList.add('hide'); if (running && !$('fade').classList.contains('on')) paused = false; last = performance.now(); }
 
 /* ---------- piloto ---------- */
@@ -2070,7 +2103,11 @@ function sim(dt) {
   const sup = offroad ? { ag: 0.62, freno: 5, roce: 0.9 } : nav.e.cls === 2 ? { ag: 0.76, freno: 6, roce: 0.5 } : { ag: 1, freno: 9, roce: 0.32 };
   sup.ag *= 1 - 0.27 * CL.moj * (1 - CL.suelo) - 0.5 * CL.suelo; sup.freno *= 1 - 0.22 * CL.moj * (1 - CL.suelo) - 0.45 * CL.suelo;
   let auto = false;
-  if (stopping) { thr = 0; brk = 0.75; if (Math.abs(v) < 0.4) openMenu(); }
+  if (stopping && paradaEn) { // sigue hasta el parador y frena justo ahí
+    const d = nav && nav.e === paradaEn.e && nav.dist < 25 ? (paradaEn.s - nav.s) * nav.dir / WK : 0;
+    if (d < 3 || S.fuel <= 0) paradaEn = null; else { const vq = Math.sqrt(2 * 3.2 * d); thr = v < Math.min(vq, 13) ? 0.5 : 0; brk = v > vq ? clamp((v - vq) * 0.6 + 0.3, 0, 1) : 0; }
+  }
+  if (stopping && !paradaEn) { thr = 0; brk = 0.75; if (Math.abs(v) < 0.4) openMenu(); }
   if (pilot.on) {
     if (!nav || nav.dist > 40) { pilotOff(); toast('Piloto desactivado: fuera de ruta'); }
     else {
@@ -2089,7 +2126,7 @@ function sim(dt) {
       if (st) carril = clamp(lado, -lim, lim); else carril += (propio - carril) * Math.min(1, dt * 0.35); // al soltar, vuelve de a poco a su mano
       const a = advance({ eid: nav.eid, i: nav.i, u: nav.u, dir: nav.dir }, 7 + v * 0.75, pickPilot);
       if (!a.lost && !a.end && isFinite(a.x)) { const g = apuntar(a, carril, sup); if (st) st = clamp(st * (v > 12 ? 0.7 : 1) + g * 0.4, -1, 1); else { st = g; auto = true; } }
-      if (!stopping) { const vc = velCurva(sup); if (v > vc) { thr = 0; brk = Math.max(brk, clamp((v - vc) * 0.35, 0, 0.8)); } }
+      if (!stopping || paradaEn) { const vc = velCurva(sup); if (v > vc) { thr = 0; brk = Math.max(brk, clamp((v - vc) * 0.35, 0, 0.8)); } }
     }
   } else if (st && v > 12) st *= 0.75;
   // motor

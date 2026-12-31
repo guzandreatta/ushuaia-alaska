@@ -95,7 +95,7 @@ export function fachada(mat) {
   { vec3 es = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); bool lx = abs(normal.x) > 0.5; float ma = max(es.x, es.z);
     vec3 tg = lx ? vec3(0.0, 0.0, -sign(normal.x)) : vec3(sign(normal.z), 0.0, 0.0);
     vA = vec3(lx ? es.z : es.x, es.y, 0.5 + 0.07 * ma); vF = vec2(dot(position, tg) * vA.x, position.y * es.y); vTe = step(0.5, abs(normal.y));
-    vec2 q = floor(instanceMatrix[3].xz * 2.0); vS = vec4(fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(q, vec2(39.346, 11.135))) * 24634.6345), (lx ? 2.0 : 0.0) + step(0.0, normal.x + normal.z), step(18.0, ma) * step(es.y - vA.z, 9.0));
+    vec2 q = floor(instanceMatrix[3].xz * 2.0); vS = vec4(fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(q, vec2(39.346, 11.135))) * 24634.6345), (lx ? 2.0 : 0.0) + step(0.0, normal.x + normal.z), step(18.0, ma) * step(es.y - vA.z, 8.9));
     vTg = mat3(modelViewMatrix) * (mat3(instanceMatrix) * tg / vec3(1.0)); vUp = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0); }
 #endif`);
       sh.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray uA, uN; uniform sampler2D uD; uniform float uNoc, uMoj; varying vec2 vF; varying vec3 vA; varying vec3 vTg; varying vec3 vUp; flat varying vec4 vS; flat varying float vTe;
@@ -106,13 +106,13 @@ float caja(vec2 p, vec2 a, vec2 b, vec2 w) { vec2 q = smoothstep(a - w, a + w, p
   { gEm = vec3(0.0); gNo = vec3(0.0, 0.0, 1.0); gMe = 0.0; gRu = 0.9; vec3 mancha = texture2D(uD, vF / 5.3 + vS.xy).rgb;
   if (vTe > 0.5) diffuseColor.rgb = vec3(0.13, 0.13, 0.135) * (0.7 + 0.6 * mancha.g);
   else {
-    float alto = vA.y - vA.z, y = vF.y - vA.z, galpon = vS.w, torre = step(9.0, alto), r1 = vS.x, r2 = vS.y, r3 = fract(r1 * 17.3 + r2 * 5.1), r4 = fract(r1 * 31.7 + r2 * 9.7);
+    float alto = vA.y - vA.z, y = vF.y - vA.z, galpon = vS.w, torre = step(8.9, alto), r1 = vS.x, r2 = vS.y, r3 = fract(r1 * 17.3 + r2 * 5.1), r4 = fract(r1 * 31.7 + r2 * 9.7);
     float capa = galpon > 0.5 ? (r1 < 0.75 ? 1.0 : 2.0) : torre > 0.5 ? (r1 < 0.6 ? 2.0 : r1 < 0.85 ? 3.0 : 1.0) : (r1 < 0.42 ? 0.0 : r1 < 0.74 ? 1.0 : r1 < 0.92 ? 2.0 : 3.0);
     vec2 uv = vF / (capa == 1.0 ? 1.9 : capa == 3.0 ? 2.4 : 2.6) + vS.xy; vec3 t = texture(uA, vec3(uv, capa)).rgb * 4.0, base = diffuseColor.rgb;
     if (capa == 3.0) base = mix(base, vec3(0.27, 0.12, 0.08), 0.8);
-    vec3 c = base * mix(vec3(1.0), t, capa == 2.0 ? 0.7 : 0.85); gNo = texture(uN, vec3(uv, capa)).rgb * 2.0 - 1.0; gRu = capa == 1.0 ? 0.5 : 0.88; gMe = capa == 1.0 ? 0.15 : 0.0;
+    vec3 c = base * mix(vec3(1.0), t, capa == 2.0 ? 0.28 : capa == 3.0 ? 0.55 : 0.85); gNo = texture(uN, vec3(uv, capa)).rgb * 2.0 - 1.0; gRu = capa == 1.0 ? 0.5 : 0.88; gMe = capa == 1.0 ? 0.15 : 0.0;
     vec2 w = fwidth(vF) * 0.75 + 0.002; float lej = clamp(max(w.x, w.y) * 5.0, 0.0, 1.0); gNo = normalize(mix(gNo, vec3(0.0, 0.0, 1.0), lej));
-    c *= mix(1.0, 0.72 + 0.5 * mancha.g, 0.8); c *= 1.0 - 0.42 * (1.0 - smoothstep(0.0, 1.3 + mancha.b, y)) * (0.5 + mancha.g); // salpicado cerca del piso
+    c *= mix(1.0, 0.72 + 0.5 * mancha.g, 0.35); c *= 1.0 - 0.42 * (1.0 - smoothstep(0.0, 1.3 + mancha.b, y)) * (0.5 + mancha.g); // salpicado cerca del piso
     vec3 blanco = vec3(0.62, 0.61, 0.57), marco = r3 < 0.6 ? blanco : r3 < 0.85 ? vec3(0.045) : vec3(0.16, 0.075, 0.035);
     if (capa < 1.5 && torre + galpon < 0.5) c = mix(c, blanco * (0.7 + 0.5 * mancha.g), smoothstep(vA.x * 0.5 - 0.13 - w.x, vA.x * 0.5 - 0.13 + w.x, abs(vF.x))); // esquineros
     // grilla de ventanas
