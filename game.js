@@ -963,6 +963,12 @@ function buildPiece(e, i) {
     const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(bn, 3)); bg.setAttribute('uv', new THREE.BufferAttribute(bu, 2)); bg.setIndex(bi);
     const b = new THREE.Mesh(bg, banqMat); b.renderOrder = 0.9; b.receiveShadow = true; mesh.add(b);
   }
+  for (const q of [i === 0 ? 0 : -1, i === e.nseg - 1 ? n : -1]) if (q >= 0) { // disco de asfalto en las puntas: tapa la cuña que queda donde dos tramos se unen en ángulo
+    const o = q ? q - 1 : 1, l = Math.hypot(xs[o] - xs[q], zs[o] - zs[q]) || 1, gx = (xs[o] - xs[q]) / l, gz = (zs[o] - zs[q]) / l, g = (ys[o] - ys[q]) / l, dp = [xs[q], ys[q], zs[q]], du = [0.36, dist], di = [];
+    for (let k = 0; k <= 20; k++) { const a = k / 20 * 6.2832, x = Math.cos(a) * w * 0.985, z = Math.sin(a) * w * 0.985; dp.push(xs[q] + x, ys[q] + (x * gx + z * gz) * g, zs[q] + z); du.push(0.36, dist); if (k) di.push(0, k + 1, k); }
+    const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setAttribute('normal', new THREE.Float32BufferAttribute(dp.map((_, k) => k % 3 === 1 ? 1 : 0), 3)); dg.setAttribute('uv', new THREE.Float32BufferAttribute(du, 2)); dg.setIndex(di);
+    const m = new THREE.Mesh(dg, roadMat[e.cls]); m.renderOrder = 0.95; m.receiveShadow = true; mesh.add(m);
+  }
   return { e, i, n, xs, zs, ys, sl, mesh, minx, maxx, minz, maxz, len: dist };
 }
 function segDist(x, z, x1, z1, x2, z2) {
