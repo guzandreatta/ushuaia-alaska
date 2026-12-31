@@ -415,15 +415,20 @@ function autoNpc(color, cual) {
   });
   const L = new THREE.Box3().setFromObject(m).getSize(V1).z; return contacto(m, 2.5, L + 0.7);
 }
+const CAJAS = [0xe4e2db, 0xe4e2db, 0xe4e2db, 0xc9c5b8, 0xa9b0b4, 0x8fa3ad, 0xb9a57e];
 function npcMesh(type, color, cual) {
   if (type === 'auto' && gltfCache.trafico) return autoNpc(color, cual);
+  if (type === 'truck' && gltfCache.reparto) { // camión de reparto: cabina del color pedido y furgón claro
+    const m = cloneModel('reparto', color), c = CAJAS[Math.floor(Math.random() * CAJAS.length)]; m.userData.largo = 6;
+    m.traverse(o => { if (o.isMesh && o.material.name === 'Caja') { const id = 'Caja' + c; if (!npcMat[id]) { const q = npcMat[id] = o.material.clone(); q.userData = {}; REAL.ensuciar(q); q.color.setHex(c); } o.material = npcMat[id]; } }); return contacto(m, 2.7, 6.7);
+  }
   const som = m => type === 'truck' ? contacto(m, 3, 9.6) : contacto(m, 2.4, 5);
   if (!gltfCache[type]) return som(vehicleMesh(type, color));
   const m = cloneModel(type, color), bag = m.getObjectByName('Luggage'); if (bag) bag.removeFromParent(); // el equipaje es solo del auto del jugador
   m.traverse(o => { if (o.isMesh && o.material.name === 'Accent') o.material = VM.rim; }); // y los detalles lima también
   return som(m);
 }
-loadModel('trafico'); loadModel('truck');
+loadModel('trafico'); loadModel('reparto');
 loadModel('station').then(src => { // parador: una malla instanciada por material, todas con las mismas posiciones
   if (!src) return;
   const st = inst.station, old = st.mesh; st.parts = []; src.updateMatrixWorld(true);
@@ -1278,7 +1283,7 @@ function spawnNpc() {
   if (Math.random() < 0.55) st.dir = -st.dir;
   const truck = Math.random() < 0.25, mesh = npcMesh(truck ? 'truck' : 'auto', NCOL[Math.floor(Math.random() * NCOL.length)]), vd = (truck ? 62 : 78) / 3.6 + Math.random() * 7;
   scene.add(mesh); const ruedas = []; mesh.traverse(o => { if (/^Wheel_/.test(o.name)) ruedas.push(o); });
-  npcs.push({ st, v: vd, vd, la: 0, masa: truck ? 6 : 1, mesh, ruedas, rad: truck ? 4.4 : 2.2, espera: 0, pasa: 0, boc: 0 });
+  const corto = mesh.userData.largo === 6; npcs.push({ st, v: vd, vd, la: 0, masa: truck ? (corto ? 3 : 6) : 1, cir: truck ? (corto ? [2, 0.7, -0.7, -2] : [3.4, 1.2, -1.2, -3.4]) : [1.15, -1.15], mesh, ruedas, rad: truck ? (corto ? 3.1 : 4.4) : 2.2, espera: 0, pasa: 0, boc: 0 });
 }
 /* cada vehículo mira quién tiene adelante: frena, toca bocina, se corre a la banquina o pasa al que está detenido */
 function manejarNpc(n, dt) {
@@ -1310,7 +1315,7 @@ function updateNpcs(dt) {
     }
     const dx = n.x - px, dz = n.z - pz, d = Math.hypot(dx, dz); if (st.lost || (st.end && !n.golpe) || !isFinite(st.x) || !isFinite(d) || d > (n.golpe ? 700 : 1500)) { scene.remove(n.mesh); npcs.splice(k, 1); continue; }
     n.mesh.position.set(n.x, y, n.z); n.mesh.rotation.y = -n.giro; for (const w of n.ruedas) w.rotation.x -= n.v / (w.position.y || 0.42) * dt; if (!cerca || d < cerca.d) cerca = { d, v: Math.hypot(n.vx - Math.sin(heading) * v, n.vz + Math.cos(heading) * v) };
-    if (d < n.rad + 5) for (const a of VEH[S.veh].cir) for (const b of n.masa > 1 ? [3.4, 1.2, -1.2, -3.4] : [1.15, -1.15]) { // círculos contra círculos
+    if (d < n.rad + 5) for (const a of VEH[S.veh].cir) for (const b of n.cir) { // círculos contra círculos
       const x = px + Math.sin(heading) * a, z = pz - Math.cos(heading) * a, ex = x - n.x - tx * b, ez = z - n.z - tz * b, l = Math.hypot(ex, ez), R = n.masa > 1 ? 2.1 : 1.85; if (l >= R || l < 0.01) continue;
       const fza = rebotar(ex / l, ez / l, R - l, n); if (fza > 1.2) { n.golpe = n.golpe && n.golpe < 4 ? n.golpe : 0.01; n.w = clamp(n.w || 0, -1, 1) + (tx * ez - tz * ex) / l * Math.sign(b) * fza * 0.14 / n.masa; }
     }
