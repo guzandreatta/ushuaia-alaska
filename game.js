@@ -433,7 +433,7 @@ loadModel('station').then(src => { // parador: una malla instanciada por materia
   if (!src) return;
   const st = inst.station, old = st.mesh; st.parts = []; src.updateMatrixWorld(true);
   src.traverse(o => {
-    if (!o.isMesh) return;
+    if (!o.isMesh) return; if (o.material.map) REAL.sinQuemar(o.material);
     const m = new THREE.InstancedMesh(o.geometry.clone().applyMatrix4(o.matrixWorld), o.material, st.cap);
     m.instanceMatrix = old.instanceMatrix; m.count = old.count; m.frustumCulled = false; m.renderOrder = old.renderOrder; m.castShadow = m.receiveShadow = true;
     scene.add(m); st.parts.push(m);
@@ -443,6 +443,7 @@ loadModel('station').then(src => { // parador: una malla instanciada por materia
 const PCOL = { auto: 0x5d6163, camper: 0x1f6f7f }; // color del vehículo del jugador
 let car = null;
 const headlight = new THREE.SpotLight(0xfff1cc, 0, 170, 0.5, 0.6, 1.4);
+const luzParador = new THREE.PointLight(0xffedc8, 0, 60, 1); scene.add(luzParador);
 
 /* posprocesado: SSAO + bloom + ACES/sRGB + SMAA */
 const composer = new EffectComposer(renderer);
@@ -693,7 +694,7 @@ function rebuildRoadFields() {
     if (x > 0) d = Math.min(d, DF[i - 1] + D1); if (z > 0) { d = Math.min(d, DF[i - DFN] + D1); if (x > 0) d = Math.min(d, DF[i - DFN - 1] + D2); if (x < DFN - 1) d = Math.min(d, DF[i - DFN + 1] + D2); } DF[i] = d; }
   for (let z = DFN - 1; z >= 0; z--) for (let x = DFN - 1; x >= 0; x--) { const i = z * DFN + x; let d = DF[i];
     if (x < DFN - 1) d = Math.min(d, DF[i + 1] + D1); if (z < DFN - 1) { d = Math.min(d, DF[i + DFN] + D1); if (x < DFN - 1) d = Math.min(d, DF[i + DFN + 1] + D2); if (x > 0) d = Math.min(d, DF[i + DFN - 1] + D2); } DF[i] = d; }
-  dfReady = true;
+  dfReady = true; buscarExplanadas();
 }
 function dfSample(x, z) {
   const half = DFN * DFC / 2, fx = (x - dfx + half) / DFC - 0.5, fz = (z - dfz + half) / DFC - 0.5;
@@ -715,9 +716,18 @@ function nearRoad(x, z) { // punto de ruta más cercano. La altura es un promedi
 }
 /* altura del terreno. cell = tamaño de celda del nivel que la pide (8 = detalle máximo) */
 const TI = { zc: 0, h: 0, d: 0, mt: 0, snow: -9, water: 0, hw: 5, cls: -1, ry: 0, onRoad: false };
+/* explanadas: el suelo se nivela en cada parador, siguiendo la pendiente de la ruta. En coordenadas del parador, u va a lo largo de la ruta y w se aleja de ella */
+const EXPL = [], EX = { u: 25, w0: -24.5, w1: 21 };
+function buscarExplanadas() {
+  EXPL.length = 0;
+  for (const p of pieces.values()) for (const s of paradores(p.e)) if (s >= p.e.cum[p.i] && s < p.e.cum[p.i + 1]) {
+    const f0 = (s - p.e.cum[p.i]) / (p.e.cum[p.i + 1] - p.e.cum[p.i]) * p.n, k = clamp(Math.floor(f0), 0, p.n - 1), f = f0 - k, tx = (p.xs[k + 1] - p.xs[k]) / p.sl[k], tz = (p.zs[k + 1] - p.zs[k]) / p.sl[k], off = ROADW[p.e.cls] / 2 + 24;
+    EXPL.push({ x: lerp(p.xs[k], p.xs[k + 1], f) - tz * off, z: lerp(p.zs[k], p.zs[k + 1], f) + tx * off, tx, tz, y: lerp(p.ys[k], p.ys[k + 1], f), g: clamp((p.ys[k + 1] - p.ys[k]) / p.sl[k], -0.09, 0.09) });
+  }
+}
 function terrainH(x, z, cell) {
   bpAt(x, z); noisePos(x, z);
-  const real = ELEV.on, h0 = real ? elevGame(x, z) : h0At(); TI.water = waterLevel(); TI.cls = -1; TI.onRoad = false;
+  const real = ELEV.on, h0 = real ? elevGame(x, z) : h0At(); TI.water = waterLevel(); TI.cls = -1; TI.onRoad = false; TI.pl = 0;
   const zw = real ? ZONA.w : 0, zc = zw > 0.5 ? (ZONA.c === 80 && h0 > -0.6 && h0 < 4 ? 60 : ZONA.c) : 0, zs = ZSUELO[zc]; TI.zc = zc;
   if (zs) for (let k = 0; k < 7; k++) TB[3 + k] = zs[k];
   let d = dfSample(x, z), rp = -1;
@@ -737,16 +747,24 @@ function terrainH(x, z, cell) {
   if (zc === 70) TI.snow = Math.max(TI.snow, 0.9);
   let h = h0 + mt;
   if (cell <= 24) h += (n3(NPx / 95 + 5, NPy / 95, NPz / 95) * 1.7 + n3(NPx / 30, NPy / 30 + 9, NPz / 30) * 0.5) * smooth(5, 50, d - hw) * (1 - 0.7 * zw);
-  const fin = hw + (WK > 1 ? 56 : 28); // talud: más largo a escala reducida, donde el relieve es más abrupto
+  let fin = hw + (WK > 1 ? 56 : 28); // talud: más largo a escala reducida, donde el relieve es más abrupto
   let sinTalud = 1;
   if (HIT) { const q = Math.hypot(x - HIT.cx, z - HIT.cz), H_ = HIT.h; if (q < HIT.r2) {
     const k = 1 - smooth(HIT.r1, HIT.r2, q); h = lerp(h, H_.puente ? -16 : HIT.y - (H_.hondo || 0), k); mt *= 1 - k; TB[8] *= 1 - k; TI.snow = lerp(TI.snow, H_.sal ? 2 : -3, k); if (H_.puente) sinTalud = smooth(HIT.r1 * 0.8, HIT.r1, q);
     if (H_.tierra) for (let c = 0; c < 3; c++) TB[5 + c] = lerp(TB[5 + c], H_.tierra[c], k); } }
+  for (const q of EXPL) {
+    const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz > 9000) continue; const u = dx * q.tx + dz * q.tz, w = -dx * q.tz + dz * q.tx, fu = Math.abs(u) - EX.u, fw = Math.max(EX.w0 - w, w - EX.w1), a = Math.hypot(Math.max(0, fu), Math.max(0, fw)), k = 1 - smooth(10, WK > 1 ? 46 : 38, a); if (k <= 0) continue;
+    const y = q.y + q.g * clamp(u, -40, 40); h = lerp(h, y - 0.4, k); mt *= 1 - k; TB[8] *= 1 - k; fin = lerp(fin, hw + 28, k);
+    TI.pl = clamp(-Math.max(fu, fw) / 1.5, 0, 1); TI.py = y; if (TI.pl > 0) TB[3] = TB[4] = 0; break;
+  }
   if (rp >= 0 && d < fin && sinTalud > 0) { const t = smooth(hw + Math.max(1.5, Math.min(1.45 * cell, 24)), fin, d); // plano hasta una celda más allá del borde: ningún triángulo cruza la ruta
     h = lerp(h, (NR.bajo - 0.45) * (1 - t) + h * t, sinTalud); TI.cls = RPc[rp]; TI.ry = NR.y; TI.onRoad = d < hw + 1.5; }
   TI.h = h; TI.d = d; TI.mt = mt; TI.hw = hw; return h;
 }
-function groundY(x, z) { const h = terrainH(x, z, 8); return TI.cls >= 0 && TI.d < TI.hw + 2.4 ? lerp(TI.ry, h, clamp((TI.d - TI.hw) / 2.4, 0, 1)) : h; } // del asfalto al campo se baja por la banquina, sin escalón
+function groundY(x, z) {
+  const h = terrainH(x, z, 8); if (TI.pl > 0) { const y = TI.cls >= 0 ? lerp(TI.ry, TI.py, smooth(TI.hw + 11.6, TI.hw + 28, TI.d)) : TI.py; return lerp(TI.cls >= 0 && TI.d < TI.hw + 2.4 ? TI.ry : h, y, TI.pl); } // playa del parador: del asfalto se entra sin escalón
+  return TI.cls >= 0 && TI.d < TI.hw + 2.4 ? lerp(TI.ry, h, clamp((TI.d - TI.hw) / 2.4, 0, 1)) : h; // del asfalto al campo se baja por la banquina, sin escalón
+}
 const snowLine = () => clamp(900 - Math.abs(lat0) * 15, 120, 900);
 
 /* malla del terreno: 4 niveles concéntricos, cada uno 3 veces más grueso que el anterior */
@@ -878,7 +896,7 @@ function grassCell(i, j, slot) {
   }
   for (let k = 0; k < PIPER; k++) {
     const x = (i + hash(i, j, k * 2 + 4001)) * GRC, z = (j + hash(i, j, k * 2 + 4002)) * GRC, idx = slot * PIPER + k, h = groundY(x, z), f = TI.d - TI.hw, q = hash(i, j, k + 4500);
-    if (q > (f < 0.05 ? 0 : f < 3.6 ? 1 - 0.18 * f : 0.05) || TI.snow > 0 || h < TI.water) { M4g.makeScale(0, 0, 0); piedrasQ.setMatrixAt(idx, M4g); continue; }
+    if (TI.pl > 0 || q > (f < 0.05 ? 0 : f < 3.6 ? 1 - 0.18 * f : 0.05) || TI.snow > 0 || h < TI.water) { M4g.makeScale(0, 0, 0); piedrasQ.setMatrixAt(idx, M4g); continue; }
     const t = hash(i, j, k + 4700), s = f < 1.2 ? 0.02 + 0.045 * t * t : 0.03 + 0.15 * t * t * t; Qg.setFromAxisAngle(UPg, t * 40); M4g.compose(Vg.set(x, h + s * 0.15, z), Qg, Sg.set(s, s, s * (0.7 + 0.5 * q))); piedrasQ.setMatrixAt(idx, M4g);
     const l = 0.17 + 0.2 * hash(i, j, k + 4900); piedrasQ.setColorAt(idx, GCOLR.setRGB(l * 1.06, l, l * 0.9));
   }
@@ -936,6 +954,12 @@ function buildPiece(e, i) {
     return [dx * L, dz * L];
   };
   const t1 = dirAt(i), t2 = dirAt(i + 1);
+  const enCurva = s => { // punto de la ruta dibujada, que entre dos datos va en curva y no en línea recta
+    let j = i; while (j > 0 && s < e.cum[j]) j--; while (j < e.nseg - 1 && s > e.cum[j + 1]) j++;
+    const t = clamp((s - e.cum[j]) / (e.cum[j + 1] - e.cum[j] || 1), 0, 1), q = Math.max(1, Math.hypot(X(j + 1) - X(j), Z(j + 1) - Z(j))) / L, a = dirAt(j), b = dirAt(j + 1), t2 = t * t, t3 = t2 * t, A = 2 * t3 - 3 * t2 + 1, B = (t3 - 2 * t2 + t) * q, C = 3 * t2 - 2 * t3, D = (t3 - t2) * q;
+    return [A * X(j) + B * a[0] + C * X(j + 1) + D * b[0], A * Z(j) + B * a[1] + C * Z(j + 1) + D * b[1]];
+  };
+  const llanos = paradores(e).filter(s => s > e.cum[i] - 260 * WK && s < e.cum[i + 1] + 260 * WK).map(s => { const Y = d => { const o = enCurva(s + d * WK); return roadYAt(o[0], o[1]); }; const P = d => (2 * Y(d) + Y(d - 14) + Y(d + 14)) / 4, a = P(-40), b = P(40); return { m: s / WK, y: (a + b) / 2, a, b }; }); // frente a un parador la ruta va a nivel
   const n = clamp(Math.ceil(L / 30), 2, 420);
   const xs = new Float32Array(n + 1), zs = new Float32Array(n + 1), ys = new Float32Array(n + 1), sl = new Float32Array(n);
   for (let k = 0; k <= n; k++) {
@@ -949,7 +973,7 @@ function buildPiece(e, i) {
       const tx = lerp(t1[0], t2[0], t), tz = lerp(t1[1], t2[1], t), l = Math.hypot(tx, tz) || 1, denso = WK > 1 && e.lon0;
       for (const d of WK > 1 ? [12, 25, 40, 58, 80] : [14, 28]) for (const g of [d * f, -d * f]) { const q = 1 - d / (WK > 1 ? 95 : 42); let x = xs[k] + tx / l * g, z = zs[k] + tz / l * g; if (denso) { const o = puntoEn(e, (m + g) * WK); x = LX(o.lon); z = LZ(o.lat); } y += q * roadYAt(x, z); w += q; }
     }
-    ys[k] = y / w;
+    ys[k] = y / w; for (const q of llanos) { const D = m - q.m, a = Math.abs(D); if (a < 260) ys[k] = lerp(q.y, ys[k] + (q.y - (D > 0 ? q.b : q.a)) * (1 - smooth(40, 260, a)), smooth(34, 48, a)); }
   }
   const w = ROADW[e.cls] / 2, pos = new Float32Array((n + 1) * 6), uv = new Float32Array((n + 1) * 4), nor = new Float32Array((n + 1) * 6), idx = [];
   let dist = 0, minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
@@ -1088,7 +1112,11 @@ function advance(st, d, pick) {
 /* ---------- paradores ---------- */
 function paradores(e) {
   if (e.par) return e.par;
-  const out = []; if (e.cls !== 3) for (let s = 60000; s < e.len - 15000; s += 110000) out.push(s);
+  const out = []; if (e.cls !== 3) for (let s = 60000; s < e.len - 15000; s += 110000) { // en el tramo más recto de los alrededores (hasta 6 km), para que la playa quede pareja contra la ruta
+    let mejor = s, menos = 1e9;
+    for (let q = 0; q <= 24; q++) { const c = s + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * 500; if (c < 5000 || c > e.len - 5000) continue; const a = puntoEn(e, c - 600), b = puntoEn(e, c), d = puntoEn(e, c + 600), m = puntoEn(e, c - 60), n = puntoEn(e, c + 60), kc = Math.cos(b.lat * RAD), giro = (p, o, t) => Math.abs(wrap(Math.atan2((t.lon - o.lon) * kc, t.lat - o.lat) - Math.atan2((o.lon - p.lon) * kc, o.lat - p.lat))), v = giro(a, b, d) + 2 * giro(m, b, n) + q * 0.004; if (v < menos) { menos = v; mejor = c; } }
+    out.push(mejor);
+  }
   return e.par = out;
 }
 
@@ -1184,17 +1212,30 @@ function costados() {
       const u = (k * paso - a) / (b - a) * p.n, q = clamp(Math.floor(u), 0, p.n - 1), f = u - q, tx = (p.xs[q + 1] - p.xs[q]) / p.sl[q], tz = (p.zs[q + 1] - p.zs[q]) / p.sl[q], g = tipo === 'poste' ? 1 : k % 2 ? 1 : -1;
       const x = lerp(p.xs[q], p.xs[q + 1], f) - tz * off * g, z = lerp(p.zs[q], p.zs[q + 1], f) + tx * off * g; if (Math.hypot(x - px, z - pz) > 1000) continue;
       if (tipo === 'poste' && hash(p.eid, Math.floor(k / 25), 77) < 0.35) continue;
-      const y = groundY(x, z); if (y < TI.water + 0.4 || TI.d < TI.hw + 1 || !libre(x, z, 1.2)) continue; // ni en el agua, ni sobre otra ruta, ni dentro de una casa
+      const y = groundY(x, z); if (y < TI.water + 0.4 || TI.pl > 0 || TI.d < TI.hw + 1 || !libre(x, z, 1.2)) continue; // ni en la playa de un parador, ni en el agua, ni sobre otra ruta, ni dentro de una casa
       if (ya[tipo].some(q => Math.hypot(q[0] - x, q[1] - z) < 24)) continue; ya[tipo].push([x, z]); // donde se juntan dos tramos no se repiten
       const n0 = inst[tipo].n; put(tipo, x, z, Math.atan2(-tx, -tz), 1, 1, 1, y); if (inst[tipo].n === n0) continue;
       if (tipo === 'poste') { P.set(p.eid + ':' + k, [x, y, z, -tz, tx]); if (Math.hypot(x - px, z - pz) < 600) solido({ x, z, r: 0.18 }, 1); }
     }
   }
   for (const [id, A] of P) {
-    const [e, k] = id.split(':'), B2 = P.get(e + ':' + (+k + 1)); if (!B2 || Math.hypot(A[0] - B2[0], A[2] - B2[2]) > 75) continue;
+    const [e, k] = id.split(':'), B1 = P.get(e + ':' + (+k + 1)), B2 = B1 || (EXPL.some(q => Math.hypot(q.x - A[0], q.z - A[2]) < 90) ? P.get(e + ':' + (+k + 2)) : null); if (!B2 || Math.hypot(A[0] - B2[0], A[2] - B2[2]) > (B1 ? 75 : 110)) continue; // frente a un parador falta un poste
     for (const s of [-1, 0, 1]) for (let i = 0; i < 8; i++) for (const t of [i / 8, (i + 1) / 8]) cab.push(lerp(A[0] + A[3] * s, B2[0] + B2[3] * s, t), lerp(A[1], B2[1], t) + 8.55 - 4 * 1.1 * t * (1 - t), lerp(A[2] + A[4] * s, B2[2] + B2[4] * s, t));
   }
   cables.geometry.dispose(); cables.geometry = new THREE.BufferGeometry(); cables.geometry.setAttribute('position', new THREE.Float32BufferAttribute(cab, 3)); cables.visible = cab.length > 0;
+}
+/* piso de los paradores: una grilla apoyada en groundY, así el auto pisa justo lo que se ve */
+const QP = new THREE.Quaternion(); let playaMesh = null;
+function playas() {
+  if (playaMesh) { scene.remove(playaMesh); playaMesh.geometry.dispose(); playaMesh = null; }
+  const pos = [], uv = [], idx = [], U = [], W = []; for (let u = -EX.u; u <= EX.u; u += 2.5) U.push(u); for (let w = EX.w0; w <= EX.w1; w += 1.75) W.push(w);
+  for (const q of EXPL) {
+    if (Math.hypot(q.x - px, q.z - pz) > 1500) continue; const b = pos.length / 3;
+    W.forEach((w, j) => U.forEach((u, i) => { const x = q.x + u * q.tx - w * q.tz, z = q.z + u * q.tz + w * q.tx; pos.push(x, groundY(x, z) + (j ? 0.03 : -0.05), z); uv.push(clamp(Math.min(EX.u - Math.abs(u), EX.w1 - w) / 12, 0, 0.5), 0); // el borde de afuera se deshace en tierra
+      if (i && j) { const n = U.length, a = b + j * n + i; idx.push(a - n - 1, a, a - n, a - n - 1, a - 1, a); } }));
+  }
+  if (!pos.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  playaMesh = new THREE.Mesh(g, calleMat); playaMesh.frustumCulled = false; playaMesh.renderOrder = 0.8; playaMesh.receiveShadow = true; scene.add(playaMesh);
 }
 function buildProps() {
   propsDirty = false; lastPropX = px; lastPropZ = pz;
@@ -1211,17 +1252,14 @@ function buildProps() {
       const m = Math.ceil(p.sl[k] / 9);
       for (let j = 0; j <= m; j++) { const x = lerp(x1, x2, j / m), z = lerp(z1, z2, j / m); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) mask.add(mk(x + a * 14, z + b * 14)); }
     }
-    // paradores
-    const e = p.e;
-    for (const s of paradores(e)) if (s >= e.cum[p.i] && s < e.cum[p.i + 1]) {
-      const u = (s - e.cum[p.i]) / (e.cum[p.i + 1] - e.cum[p.i]) * p.n, k = clamp(Math.floor(u), 0, p.n - 1), f = u - k;
-      const x = lerp(p.xs[k], p.xs[k + 1], f), z = lerp(p.zs[k], p.zs[k + 1], f), tx = (p.xs[k + 1] - p.xs[k]) / p.sl[k], tz = (p.zs[k + 1] - p.zs[k]) / p.sl[k];
-      const off = ROADW[e.cls] / 2 + 24;
-      estaciones.push([x - tz * off, z + tx * off]);
-      put('station', x - tz * off, z + tx * off, Math.atan2(-tz, tx), 1, 1, 1, lerp(p.ys[k], p.ys[k + 1], f) - 0.2);
-      for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) mask.add(mk(x - tz * off + a * 14, z + tx * off + b * 14));
-    }
   }
+  for (const q of EXPL) { // paradores
+    estaciones.push([q.x, q.z]); const rot = Math.atan2(-q.tz, q.tx), m = inst.station; if (m.n >= m.cap) continue;
+    QP.setFromAxisAngle(YAX, rot); QQ.setFromAxisAngle(V1.set(0, 0, 1), Math.atan(q.g)); QQ.premultiply(QP); M4.compose(V1.set(q.x, q.y, q.z), QQ, SC.set(1, 1, 1)); m.mesh.setMatrixAt(m.n++, M4); // acompaña la pendiente de la playa
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) mask.add(mk(q.x + a * 14, q.z + b * 14));
+    if (Math.hypot(q.x - px, q.z - pz) < 700) for (const [u, w, hx, hz] of [[4, 12.2, 12.9, 6.3], [-11.7, -17.3, 0.6, 1.6], ...[8.2, 0.5, -7.2].flatMap(u => [[u, -7.8, 1.35, 0.75], [u, -0.8, 1.35, 0.75]])]) solido({ x: q.x + u * q.tx - w * q.tz, z: q.z + u * q.tz + w * q.tx, c: Math.cos(rot), s: Math.sin(rot), hx, hz }, Math.hypot(hx, hz)); // local, tótem y surtidores
+  }
+  playas();
   if (HIT) { // alrededor del hito no hay casas ni árboles, y el monumento se choca
     const R = Math.min(HIT.r1, 260); for (let a = -R; a <= R; a += 14) for (let b = -R; b <= R; b += 14) if (a * a + b * b < R * R) mask.add(mk(HIT.cx + a, HIT.cz + b));
     const L = { obelisco: 5.6, mitad: 9.2, sol: 111, mano: 2.6, polar: 2.8 }[HIT.h.id]; if (L) solido({ x: HIT.cx, z: HIT.cz, c: HIT.ox, s: -HIT.oz, hx: HIT.h.id === 'polar' ? 0.3 : L, hz: L }, L * 1.5);
@@ -2039,6 +2077,8 @@ function updateSky(dt) {
   else { sun.color.setHex(0x8fa8ff); sun.intensity = 0.22; }
   sun.position.set(px + sunDir.x * 180, carY + sunDir.y * 180, pz + sunDir.z * 180); sun.target.position.set(px, carY, pz);
   night = key === 'night' ? 1 : key === 'sunset' ? 0.6 : 0;
+  { let q = null, bd = 700; for (const e of EXPL) { const d = Math.hypot(e.x - px, e.z - pz); if (d < bd) { bd = d; q = e; } } // luz del techo del parador más cercano
+    luzParador.intensity = q && night > 0.5 ? 9 : 0; if (q) luzParador.position.set(q.x + 0.5 * q.tx + 4.5 * q.tz, q.y + 5.7, q.z + 0.5 * q.tz - 4.5 * q.tx); }
   headlight.intensity = night > 0.5 ? 2600 : 0; REAL.NOC.value = night;
   renderer.toneMappingExposure = key === 'night' ? 1.25 : 1.0;
   { const g = CL.nub, luz = key === 'day' ? 1 : key === 'sunset' ? 0.5 : 0.045; fogT.setRGB(0.5, 0.54, 0.59).multiplyScalar(luz * (1 - 0.25 * CL.llu + 0.25 * CL.nieb + 0.2 * CL.nie)); scene.fog.color.lerp(fogT, clamp(g * 0.95, 0, 1)); if (rayo > 0) scene.fog.color.lerp(fogT.setRGB(1, 1, 1), rayo * 0.5);
@@ -2112,7 +2152,7 @@ function sim(dt) {
   // entrada
   let thr = input.g, brk = input.b, st = input.r - input.l;
   const offroad = !nav || nav.dist > ROADW[nav.e.cls] / 2 + 1.5;
-  const sup = offroad ? { ag: 0.62, freno: 5, roce: 0.9 } : nav.e.cls === 2 ? { ag: 0.76, freno: 6, roce: 0.5 } : { ag: 1, freno: 9, roce: 0.32 };
+  const sup = offroad && !(groundY(px, pz), TI.pl > 0.5) ? { ag: 0.62, freno: 5, roce: 0.9 } : nav && nav.e.cls === 2 ? { ag: 0.76, freno: 6, roce: 0.5 } : { ag: 1, freno: 9, roce: 0.32 };
   sup.ag *= 1 - 0.27 * CL.moj * (1 - CL.suelo) - 0.5 * CL.suelo; sup.freno *= 1 - 0.22 * CL.moj * (1 - CL.suelo) - 0.45 * CL.suelo;
   let auto = false;
   if (stopping && paradaEn) { // sigue hasta el parador y frena justo ahí
@@ -2208,7 +2248,7 @@ fetch('roads.json').then(r => r.json()).then(d => {
   const hot = migrar(window.claude && window.claude.hot && window.claude.hot.data);
   savedGame = (hot && hot.veh && VEH[hot.veh] ? hot : null) || loadLocal(); offerContinue();
   initCloud();
-  window.__game = { npcMesh, ZONA, zonaAt, get S() { return S; }, get nav() { return nav; }, pieces, npcs, edges, set v(x) { v = x; }, get v() { return v; }, pilot, togglePilot, requestStop, QUAL, applyQuality, renderer, LV, terrainH, TI, TB, inst, grassMesh, flowerMesh, buildLevel, ELEV, elevAt, places, placeAt, toRoad() { const n = findNav(5000); if (n) { px = n.x; pz = n.z; nav = findNav(50); } }, teleport(lat, lon) { const sn = snapToNetwork(lat, lon); placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn); }, addTime, inst };
+  window.__game = { npcMesh, ZONA, zonaAt, get S() { return S; }, get nav() { return nav; }, pieces, npcs, edges, set v(x) { v = x; }, get v() { return v; }, pilot, togglePilot, requestStop, QUAL, applyQuality, renderer, LV, terrainH, groundY, EXPL, paradores, auto(x, z, h) { px = x; pz = z; heading = h; v = vLat = 0; camSnap = true; nav = findNav(60); }, pos: () => ({ x: px, y: carY, z: pz }), TI, TB, inst, grassMesh, flowerMesh, buildLevel, ELEV, elevAt, places, placeAt, toRoad() { const n = findNav(5000); if (n) { px = n.x; pz = n.z; nav = findNav(50); } }, teleport(lat, lon) { const sn = snapToNetwork(lat, lon); placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn); }, addTime, inst };
   requestAnimationFrame(loop);
 }).catch(err => { $('loadTxt').textContent = 'No se pudieron cargar las rutas. Recargá la página.'; console.error(err); });
 })();

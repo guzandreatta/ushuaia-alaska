@@ -1,5 +1,6 @@
 #!/bin/sh
 # Regenera todos los modelos (o solo los indicados): sh tools/blender/build_all.sh [moto auto camper truck station presidio barco cartel]
+# "station" es la estación vieja y no se incluye: pisaría assets/models/station.glb, que ahora sale de externos/estacion.py
 # Si Blender está en otro lugar: BLENDER=/ruta/a/blender sh tools/blender/build_all.sh
 set -e
 cd "$(dirname "$0")"
@@ -13,7 +14,7 @@ build() {
 }
 # cada modelo es un proceso independiente: corren a la vez
 pids=
-for m in ${@:-moto auto camper truck station presidio barco cartel}; do build "$m" & pids="$pids $!"; done
+for m in ${@:-moto auto camper truck presidio barco cartel}; do build "$m" & pids="$pids $!"; done
 fail=0
 for p in $pids; do wait "$p" || fail=1; done
 exit $fail

@@ -328,6 +328,12 @@ export function pintarNpc(m, color) {
   m.onBeforeCompile = sh => { antes(sh); sh.uniforms.uCa = { value: color }; sh.fragmentShader = 'uniform vec3 uCa;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb / 0.6, 1.5) * uCa, texture2D(roughnessMap, vRoughnessMapUv).r);'); };
   m.customProgramCacheKey = () => 'npc'; return m;
 }
+/* chapas y paredes claras: comprime la luz muy fuerte, para que los faros no las quemen */
+export function sinQuemar(m) {
+  const antes = m.onBeforeCompile, clave0 = m.customProgramCacheKey; m.color.setScalar(0.85);
+  m.onBeforeCompile = (sh, r) => { antes.call(m, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '{ float L = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (L > 0.6) outgoingLight *= (0.6 + 0.45 * (1.0 - exp(-(L - 0.6) / 1.2))) / L; }\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => clave0.call(m) + 'sq'; m.needsUpdate = true;
+}
 export function ensuciar(m) {
   if (LIMPIO.test(m.name) || m.transparent || m.userData.sucio) return m; m.userData.sucio = true;
   const rueda = /^(Tire|Rim|CoachWheel)/.test(m.name) ? 1 : 0, vid = m.name === 'Glass' ? 0.35 : 1; // las ruedas tienen su propio centro: polvo parejo
