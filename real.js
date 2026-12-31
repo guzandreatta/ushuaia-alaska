@@ -44,7 +44,7 @@ void capa(float l, vec2 uv, float w, inout vec3 c, inout vec3 n, inout float t) 
 }
 ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   { vec3 g0 = normalize(vWN), c = vec3(0.0), n = vec3(0.0); float t = 0.0001; vec4 p = clamp(vPeso, 0.0, 1.0); vec2 q = vW.xz; gD = length(vViewPosition);
-    capa(0.0, q / 3.2, clamp(1.0 - p.x - p.y - p.z - p.w, 0.0, 1.0), c, n, t); capa(1.0, q / 3.6, p.x, c, n, t); capa(3.0, q / 2.6, p.z, c, n, t); capa(4.0, q / 5.0, p.w, c, n, t);
+    capa(0.0, q / 3.2, clamp(1.0 - p.x - p.y - p.z - p.w, 0.0, 1.0), c, n, t); capa(1.0, q / 3.6, p.x, c, n, t); capa(3.0, q / 2.1, p.z, c, n, t); capa(4.0, q / 5.0, p.w, c, n, t);
     vec3 an = abs(g0); an = an * an * an * an; an /= an.x + an.y + an.z; capa(2.0, q / 9.0, p.y * an.y, c, n, t); capa(2.0, vW.xy / 9.0, p.y * an.z, c, n, t); capa(2.0, vW.zy / 9.0, p.y * an.x, c, n, t);
     c /= t; n /= t; float lejos = smoothstep(60.0, 900.0, length(vViewPosition));
     float mac = texture(uA, vec3(q / 410.0, 3.0)).g * 4.0 * 0.5 + texture(uA, vec3(q.yx / 1370.0, 1.0)).g * 4.0 * 0.5;
@@ -71,29 +71,6 @@ export function aguaReal(mat) {
   };
 }
 
-/* paredes y techos con la textura a escala real, sin importar el tamaño de cada edificio */
-export function paredReal(mat, casa) {
-  clave(mat, 'pared' + !!casa);
-  mat.onBeforeCompile = sh => {
-    sh.vertexShader = 'varying float vTe;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
-#ifdef USE_INSTANCING
-  { vec3 es = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); bool lx = abs(normal.x) > 0.5; float an = lx ? es.z : es.x, u = lx ? position.z : position.x;
-    vec2 k = ${casa ? 'vec2((u + 0.5) * max(1.0, floor(an / 4.0 + 0.5)), position.y * max(1.0, floor(es.y / 3.3 + 0.15)))' : 'vec2(u * an / 21.0 + 0.5, 0.03 + position.y * es.y / 21.0)'};
-    vTe = step(0.5, abs(normal.y)); if (vTe > 0.5) k = vec2(0.02);
-    #ifdef USE_MAP
-      vMapUv = k;
-    #endif
-    #ifdef USE_NORMALMAP
-      vNormalMapUv = k;
-    #endif
-    #ifdef USE_ROUGHNESSMAP
-      vRoughnessMapUv = k;
-    #endif
-  }
-#endif`);
-    sh.fragmentShader = 'varying float vTe;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n if (vTe > 0.5) diffuseColor.rgb = vec3(0.16, 0.16, 0.165);');
-  };
-}
 export function techoReal() {
   const m = new THREE.MeshStandardMaterial({ map: textura('techo_color.jpg', true), normalMap: textura('techo_normal.jpg', false), roughness: 0.55, metalness: 0.35 });
   m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
@@ -101,6 +78,82 @@ export function techoReal() {
   vMapUv = vNormalMapUv = vec2(position.x * length(instanceMatrix[0].xyz), position.z * length(instanceMatrix[2].xyz)) / 2.2;
 #endif`); };
   return m;
+}
+
+/* fachadas: cada edificio saca de su posición el material, el ritmo de ventanas, la puerta y las cortinas. Todo se mide en metros, así nada se estira.
+   Capas de muro_color.jpg: 0 tablas, 1 chapa, 2 revoque, 3 ladrillo */
+export const NOC = { value: 0 }; // 0 de día, 1 de noche: prende ventanas
+let muros = null;
+export function fachada(mat) {
+  muros = muros || Promise.all([capas('muro_color.jpg', true), capas('muro_normal.jpg', false)]);
+  muros.then(([a, n]) => {
+    clave(mat, 'fachada');
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, { uA: { value: a }, uN: { value: n }, uD: { value: desg }, uNoc: NOC, uMoj: MOJ });
+      sh.vertexShader = 'varying vec2 vF; varying vec3 vA; varying vec3 vTg; varying vec3 vUp; flat varying vec4 vS; flat varying float vTe;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  { vec3 es = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); bool lx = abs(normal.x) > 0.5; float ma = max(es.x, es.z);
+    vec3 tg = lx ? vec3(0.0, 0.0, -sign(normal.x)) : vec3(sign(normal.z), 0.0, 0.0);
+    vA = vec3(lx ? es.z : es.x, es.y, 0.5 + 0.07 * ma); vF = vec2(dot(position, tg) * vA.x, position.y * es.y); vTe = step(0.5, abs(normal.y));
+    vec2 q = floor(instanceMatrix[3].xz * 2.0); vS = vec4(fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(q, vec2(39.346, 11.135))) * 24634.6345), (lx ? 2.0 : 0.0) + step(0.0, normal.x + normal.z), step(18.0, ma) * step(es.y - vA.z, 9.0));
+    vTg = mat3(modelViewMatrix) * (mat3(instanceMatrix) * tg / vec3(1.0)); vUp = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0); }
+#endif`);
+      sh.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray uA, uN; uniform sampler2D uD; uniform float uNoc, uMoj; varying vec2 vF; varying vec3 vA; varying vec3 vTg; varying vec3 vUp; flat varying vec4 vS; flat varying float vTe;
+vec3 gNo, gEm; float gRu, gMe;
+float hs(vec2 p) { return fract(sin(dot(p + vS.xy * 91.7, vec2(127.1, 311.7))) * 43758.5453); }
+float caja(vec2 p, vec2 a, vec2 b, vec2 w) { vec2 q = smoothstep(a - w, a + w, p) * (1.0 - smoothstep(b - w, b + w, p)); return q.x * q.y; } // rectángulo con borde suave
+` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { gEm = vec3(0.0); gNo = vec3(0.0, 0.0, 1.0); gMe = 0.0; gRu = 0.9; vec3 mancha = texture2D(uD, vF / 5.3 + vS.xy).rgb;
+  if (vTe > 0.5) diffuseColor.rgb = vec3(0.13, 0.13, 0.135) * (0.7 + 0.6 * mancha.g);
+  else {
+    float alto = vA.y - vA.z, y = vF.y - vA.z, galpon = vS.w, torre = step(9.0, alto), r1 = vS.x, r2 = vS.y, r3 = fract(r1 * 17.3 + r2 * 5.1), r4 = fract(r1 * 31.7 + r2 * 9.7);
+    float capa = galpon > 0.5 ? (r1 < 0.75 ? 1.0 : 2.0) : torre > 0.5 ? (r1 < 0.6 ? 2.0 : r1 < 0.85 ? 3.0 : 1.0) : (r1 < 0.42 ? 0.0 : r1 < 0.74 ? 1.0 : r1 < 0.92 ? 2.0 : 3.0);
+    vec2 uv = vF / (capa == 1.0 ? 1.9 : capa == 3.0 ? 2.4 : 2.6) + vS.xy; vec3 t = texture(uA, vec3(uv, capa)).rgb * 4.0, base = diffuseColor.rgb;
+    if (capa == 3.0) base = mix(base, vec3(0.27, 0.12, 0.08), 0.8);
+    vec3 c = base * mix(vec3(1.0), t, capa == 2.0 ? 0.7 : 0.85); gNo = texture(uN, vec3(uv, capa)).rgb * 2.0 - 1.0; gRu = capa == 1.0 ? 0.5 : 0.88; gMe = capa == 1.0 ? 0.15 : 0.0;
+    vec2 w = fwidth(vF) * 0.75 + 0.002; float lej = clamp(max(w.x, w.y) * 5.0, 0.0, 1.0); gNo = normalize(mix(gNo, vec3(0.0, 0.0, 1.0), lej));
+    c *= mix(1.0, 0.72 + 0.5 * mancha.g, 0.8); c *= 1.0 - 0.42 * (1.0 - smoothstep(0.0, 1.3 + mancha.b, y)) * (0.5 + mancha.g); // salpicado cerca del piso
+    vec3 blanco = vec3(0.62, 0.61, 0.57), marco = r3 < 0.6 ? blanco : r3 < 0.85 ? vec3(0.045) : vec3(0.16, 0.075, 0.035);
+    if (capa < 1.5 && torre + galpon < 0.5) c = mix(c, blanco * (0.7 + 0.5 * mancha.g), smoothstep(vA.x * 0.5 - 0.13 - w.x, vA.x * 0.5 - 0.13 + w.x, abs(vF.x))); // esquineros
+    // grilla de ventanas
+    float pisos = max(1.0, floor(alto / 2.9 + 0.25)), fh = alto / pisos, cols = max(1.0, floor(vA.x / (galpon > 0.5 ? 5.0 : 2.5 + 1.5 * r2) + 0.25)), cw = vA.x / cols;
+    vec2 id = vec2(floor((vF.x + vA.x * 0.5) / cw), floor(y / fh)), p = vec2(vF.x + vA.x * 0.5 - (id.x + 0.5) * cw, y - id.y * fh); vec2 idf = id + vS.z * vec2(37.0, 0.0);
+    float col0 = floor(cols * (0.25 + 0.5 * r4)), frente = floor(r2 * 3.99), esP = step(abs(id.x - col0), 0.1) * step(abs(vS.z - frente), 0.1);
+    vec3 vd = normalize(-vViewPosition), tg = normalize(vTg), up = normalize(vUp); float dz = max(0.3, abs(dot(vd, normalize(vNormal)))); vec2 par = vec2(dot(vd, tg), dot(vd, up)) / dz; // hacia dónde se corre lo que está más adentro
+    float local_ = torre * step(id.y, 0.5) * step(r4, 0.55), an = min(cw * 0.36, local_ > 0.5 ? 1.5 : galpon > 0.5 ? 0.95 : 0.42 + 0.42 * r3), y0 = local_ > 0.5 ? 0.45 : galpon > 0.5 ? fh * 0.6 : 0.95, y1 = min(fh - 0.35, local_ > 0.5 ? 2.55 : galpon > 0.5 ? fh * 0.6 + 0.8 : 1.95 + 0.35 * r4);
+    float hay = step(-0.1, id.y) * step(galpon > 0.5 ? 0.45 : torre > 0.5 ? 0.04 : 0.2, hs(idf)); float pu = esP * step(id.y, 0.5);
+    if (pu > 0.5) {
+      float mw = galpon > 0.5 ? min(1.7, cw * 0.42) : 0.47, mh = galpon > 0.5 ? min(3.1, alto * 0.75) : 2.08; float m1 = caja(p, vec2(-mw - 0.1, -4.0), vec2(mw + 0.1, mh + 0.1), w), m2 = caja(p, vec2(-mw, -4.0), vec2(mw, mh), w);
+      vec3 pc = r4 < 0.35 ? vec3(0.2, 0.05, 0.035) : r4 < 0.6 ? vec3(0.04, 0.09, 0.08) : r4 < 0.8 ? vec3(0.17, 0.09, 0.045) : vec3(0.4); pc *= 0.75 + 0.5 * mancha.g;
+      float pan = galpon > 0.5 ? smoothstep(0.35, 0.5, abs(fract(p.y * 2.2) - 0.5)) : caja(p, vec2(-0.32, 0.25), vec2(0.32, 0.95), w) * 0.6; pc *= 1.0 - 0.35 * pan;
+      float vid = galpon > 0.5 ? 0.0 : caja(p, vec2(-0.28, 1.2), vec2(0.28, 1.85), w); pc = mix(pc, vec3(0.02, 0.025, 0.03), vid);
+      pc *= 1.0 - 0.55 * smoothstep(mh - 0.14, mh, p.y); c = mix(mix(c, marco, m1), pc, m2); gNo = mix(gNo, vec3(0.0, 0.0, 1.0), m1); gRu = mix(gRu, vid > 0.5 ? 0.1 : 0.55, m2); gEm += vec3(1.0, 0.62, 0.28) * vid * m2 * uNoc * 0.8;
+    } else if (id.y >= 0.0) {
+      vec2 a = vec2(-an, y0), b = vec2(an, y1), g = vec2(0.075); float mar = caja(p, a - g, b + g, w) * hay, hue = caja(p, a, b, w) * hay;
+      vec2 q = p + par * 0.09; float vid = caja(q, a + 0.045, b - 0.045, w); // el vidrio está 9 cm hacia adentro
+      float ho = an > 0.62 ? 1.0 - smoothstep(0.022, 0.022 + w.x, abs(abs(q.x) - (an > 1.1 ? an * 0.36 : 0.0))) : 0.0, tr = r2 > 0.5 && torre + galpon < 0.5 ? 1.0 - smoothstep(0.02, 0.02 + w.y, abs(q.y - mix(y0, y1, 0.62))) : 0.0; vid *= 1.0 - max(ho, tr);
+      vec2 z = p + par * 0.35; float h2 = hs(idf + 7.0), h3 = hs(idf + 19.0), cor = h2 < 0.55 ? smoothstep(an * (0.2 + 0.6 * h3) - 0.03, an * (0.2 + 0.6 * h3), abs(z.x)) : h2 < 0.7 ? step(mix(y0, y1, h3 * 0.8), z.y) : 0.0; cor *= step(local_ + galpon, 0.5);
+      vec3 tela = mix(vec3(0.34, 0.32, 0.28), vec3(0.3, 0.2, 0.15), h3) * (0.75 + 0.25 * sin(z.x * 55.0) * (1.0 - lej)), fondo = vec3(0.012, 0.014, 0.017) * (1.0 + 1.5 * (1.0 - (p.y - y0) / (y1 - y0))); fondo = mix(fondo, tela * 0.42, cor);
+      float luz = step(hs(idf + 31.0), local_ > 0.5 ? 0.6 : galpon > 0.5 ? 0.12 : 0.4) * uNoc; vec3 cal = mix(vec3(1.0, 0.55, 0.22), vec3(1.0, 0.8, 0.55), h3);
+      vec3 jam = marco * 0.55; vec3 in_ = mix(jam, fondo, vid); in_ *= 1.0 - 0.5 * smoothstep(y1 - 0.16, y1, p.y);
+      float ch = (1.0 - hue) * hay * smoothstep(0.55, 0.75, texture2D(uD, vec2(vF.x * 0.9, y * 0.06) + vS.yx).b + 0.12) * caja(p, vec2(-an - 0.05, y0 - 1.1), vec2(an + 0.05, y0), w + 0.05); c *= 1.0 - 0.38 * ch; // chorreado bajo la ventana
+      c *= 1.0 - 0.35 * hay * caja(p, vec2(-an - 0.14, y0 - 0.22), vec2(an + 0.14, y0 - 0.12), w + 0.03); // sombra del alféizar
+      c = mix(c, marco * (0.8 + 0.3 * mancha.g), mar); c = mix(c, marco * 1.15 + 0.02, hay * caja(p, vec2(-an - 0.14, y0 - 0.13), vec2(an + 0.14, y0 - 0.04), w)); c = mix(c, in_, hue);
+      float v = vid * hue; gNo = normalize(mix(gNo, vec3((hs(idf + 3.0) - 0.5) * 0.03, (hs(idf + 5.0) - 0.5) * 0.03, 1.0), mar)); gRu = mix(gRu, mix(0.5, 0.05, v), mar); gMe = mix(gMe, 0.35 * v * (1.0 - cor), mar);
+      gEm += cal * v * luz * mix(0.55, 0.9, cor) * (0.65 + 0.35 * smoothstep(y0, y1, p.y));
+    }
+    float zoc = 1.0 - smoothstep(0.28 - w.y, 0.28 + w.y, y); if (pu < 0.5 || abs(p.x) > 1.8) { c = mix(c, vec3(0.3, 0.29, 0.27) * (0.65 + 0.6 * mancha.g), zoc); gRu = mix(gRu, 0.92, zoc); }
+    c *= 1.0 - 0.4 * smoothstep(vA.y - 0.45, vA.y - 0.02, vF.y); // sombra del alero
+    diffuseColor.rgb = c * (1.0 - 0.18 * uMoj); gRu = mix(gRu, gRu * 0.75, uMoj);
+  } }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = gRu;')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = gMe;')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vTe < 0.5) normal = normalize(normalize(vTg) * gNo.x + normalize(vUp) * gNo.y + normal * max(gNo.z, 0.2));')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += gEm;');
+    };
+    mat.needsUpdate = true;
+  }).catch(e => console.warn('Fachadas sin texturas', e));
+  return mat;
 }
 
 /* ---------- árboles ---------- */
@@ -217,6 +270,19 @@ export function rutaReal(mat, ripio) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = gG;');
   };
   mat.needsUpdate = true;
+}
+/* calles de la ciudad: asfalto gastado con parches de ripio y bordes de tierra. u = 0..1 de borde a borde */
+export function calleReal(m) {
+  clave(m, 'calle'); m.map = TL.load('assets/asphalt_albedo.jpg'); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 8;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uD: { value: desg }, uMoj: MOJ, uNie: NIE });
+    sh.vertexShader = 'varying vec3 vW; varying float vB;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position; vB = uv.x;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = position.xz / 4.0;');
+    sh.fragmentShader = 'uniform sampler2D uD; uniform float uMoj, uNie; varying vec3 vW; varying float vB;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { vec3 g = texture2D(uD, vW.xz / 6.5).rgb, k = texture2D(uD, vW.zx / 47.0).rgb, n = texture2D(uD, vW.xz / 2.1).rgb; float b = min(vB, 1.0 - vB) + (g.g - 0.5) * 0.09 + (n.b - 0.5) * 0.05;
+    vec3 a = diffuseColor.rgb * (0.62 + 0.75 * k.g) * mix(0.45, 1.0, g.r), t = vec3(0.21, 0.18, 0.14) * (0.6 + 0.8 * n.b); a = mix(a, t, clamp(1.0 - smoothstep(0.05, 0.16, b) + smoothstep(0.6, 0.72, k.g + (g.g - 0.5) * 0.25), 0.0, 0.92));
+    diffuseColor.rgb = mix(a * (1.0 - 0.4 * uMoj), vec3(0.72, 0.77, 0.83), uNie * 0.75); diffuseColor.a = smoothstep(-0.01, 0.05, b); }`);
+  };
+  return m;
 }
 /* banquina: ripio que se deshace hacia el campo. u = 0 contra el asfalto, 1 afuera */
 export function banquina() {

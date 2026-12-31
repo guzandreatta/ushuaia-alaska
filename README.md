@@ -66,7 +66,7 @@ Flechas o WASD para manejar, espacio frena, P piloto, M mapa, E parar, R radio, 
 
 ## Look realista
 
-`real.js` tiene los materiales (suelo por capas, agua, paredes, techos) y el bosque. Los archivos de `assets/real/` salen de Poly Haven (CC0): primero `tools/geo/texturas.py`, después `tools/blender/arboles.py` (una vez por especie) y `tools/geo/atlas_arboles.py`. El desgaste de rutas y vehículos usa `desgaste.jpg`, que genera `tools/geo/desgaste.py`. Donde antes había árboles, pasto o suelo pintados por código, ahora hay texturas y árboles escaneados.
+`real.js` tiene los materiales (suelo por capas, agua, paredes, techos) y el bosque. Los archivos de `assets/real/` salen de Poly Haven (CC0): primero `tools/geo/texturas.py`, después `tools/blender/arboles.py` (una vez por especie) y `tools/geo/atlas_arboles.py`. Las paredes de los edificios (tablas, chapa, revoque y ladrillo) salen de `tools/geo/fachadas.py`; las ventanas, puertas y luces las dibuja `fachada()` en `real.js`. El desgaste de rutas y vehículos usa `desgaste.jpg`, que genera `tools/geo/desgaste.py`. Donde antes había árboles, pasto o suelo pintados por código, ahora hay texturas y árboles escaneados.
 
 ## Plan del día y misión
 

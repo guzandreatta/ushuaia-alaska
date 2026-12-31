@@ -17,7 +17,7 @@ def get(url, p):
     return p
 def info(a): return json.load(open(get('https://api.polyhaven.com/files/' + a, f'info/{a}.json')))
 def tex(a, m): return get(info(a)[m]['1k']['jpg']['url'], f'tex/{a}_{m}.jpg')
-SUELO = ['leafy_grass', 'forest_floor', 'rock_face_03', 'rocks_ground_05', 'snow_02']  # el orden es el de las capas en game.js
+SUELO = ['leafy_grass', 'forest_floor', 'rock_face_03', 'rocky_trail', 'snow_02']  # el orden es el de las capas en game.js
 CASA = ['weathered_plank_siding', 'corrugated_iron_02']
 ARBOLES = ['tree_small_02', 'fir_sapling_medium']
 CIELOS = {'dia': 'kloofendal_48d_partly_cloudy_puresky', 'tarde': 'belfast_sunset_puresky'}
