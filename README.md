@@ -20,6 +20,7 @@ Three.js se descarga de internet (jsDelivr) al abrir la página, así que la pri
 - `index.html`: página, interfaz y estilos.
 - `game.js`: todo el juego (mundo, manejo, necesidades, mapa, gráficos).
 - `real.js`: materiales, bosque, nubes, lluvia y nieve.
+- `vida.js`: estilo de las ciudades por región (`REGIONES`), autos estacionados, semáforos, comercios, carteles de ruta, palmeras y camión con acoplado.
 - `sonido.js`: motor, clima, golpes y radio, todo generado por código.
 - `hitos.js`: los 10 lugares reconocibles.
 - `roads.json`: red de rutas de América (Natural Earth) y ciudades.

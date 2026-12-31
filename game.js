@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as REAL from './real.js';
+import * as VIDA from './vida.js';
 import { Sonido, estiloDe, nombreEstilo } from './sonido.js';
 import { HITOS, puente } from './hitos.js';
 /* Ushuaia <-> Alaska, versión PBR. Rutas: Natural Earth (dominio público), simplificadas a ~4 km entre puntos.
@@ -267,7 +268,7 @@ const GEO = {
   conifer: shade(merge([part(new Cy(0.22, 0.32, 1.6, 6), 0x6b4a2f, 0, 0.8, 0), part(new Co(2.1, 3.4, 8), 0x2f6b3c, 0, 2.9, 0), part(new Co(1.7, 3.0, 8), 0x3a7d45, 0, 4.6, 0), part(new Co(1.25, 2.6, 8), 0x4a9150, 0, 6.2, 0), part(new Co(0.75, 2.0, 8), 0x5ea85c, 0, 7.6, 0)]), 8.6),
   broadleaf: shade(merge([part(new Cy(0.26, 0.4, 2.8, 6), 0x70533a, 0, 1.4, 0), part(new Ico(2.2, 1), 0x5a9e3a, 0, 4.1, 0), part(new Ico(1.7, 1), 0x79b743, -1.5, 4.9, 0.6), part(new Ico(1.6, 1), 0x6cad3f, 1.4, 4.7, -0.7), part(new Ico(1.5, 1), 0x9ccc52, 0.2, 5.9, 0.2)]), 7.4),
   lejos: shade(merge([part(new Cy(0.26, 0.4, 2.8, 4, 1, true), 0x70533a, 0, 1.4, 0), part(new Ico(2.35, 0), 0x5a9e3a, 0, 4.1, 0), part(new Ico(1.9, 0), 0x79b743, -1.4, 4.9, 0.5), part(new Ico(1.8, 0), 0x86bb48, 1.1, 5.2, -0.5)]), 7.4), // árbol liviano para la distancia
-  palm: shade(merge([part(new Cy(0.16, 0.26, 6.2, 6), 0x8a7250, 0, 3.1, 0), part(new Ico(2.5, 1), 0x4f9e44, 0, 6.5, 0, 1, 0.28, 1), part(new Ico(1.4, 1), 0x6cb850, 0, 6.9, 0, 1, 0.4, 1)]), 7.2),
+  palm: VIDA.palmera(),
   cactus: merge([part(new Cy(0.36, 0.4, 3.4, 6), 0x4e7f47, 0, 1.7, 0), part(new B(1.5, 0.3, 0.3), 0x4e7f47, 0, 1.8, 0), part(new B(0.3, 1, 0.3), 0x4e7f47, 0.7, 2.3, 0), part(new B(0.3, 0.8, 0.3), 0x4e7f47, -0.7, 2.2, 0)]),
   shrub: shade(merge([part(new Ico(0.9, 1), 0x8a9a4c, 0, 0.4, 0, 1, 0.6, 1), part(new Ico(0.6, 1), 0xa3b25a, 0.5, 0.5, 0.2, 1, 0.7, 1)]), 1.1),
   rock: merge([part(new THREE.DodecahedronGeometry(0.9, 0), 0x86827a, 0, 0.35, 0, 1, 0.7, 1)]),
@@ -277,6 +278,7 @@ GEO.losa = part(new B(1, 1, 1).translate(0, 0.5, 0), 0xa9a498); GEO.cornisa = pa
 GEO.poste = merge([part(new Cy(0.1, 0.15, 9.4, 8), 0x5a4a3a, 0, 4.2, 0), part(new B(2.2, 0.12, 0.1), 0x4c4034, 0, 8.3, 0.12), ...[-1, 0, 1].map(s => part(new Cy(0.045, 0.06, 0.2, 6), 0x7d8a86, s, 8.46, 0.12)), part(new B(0.05, 1.1, 0.05).rotateZ(0.75), 0x4c4034, 0.4, 7.95, 0.12), part(new B(0.05, 1.1, 0.05).rotateZ(-0.75), 0x4c4034, -0.4, 7.95, 0.12)]);
 GEO.farol = merge([part(new Cy(0.06, 0.1, 7.4, 8), 0x3a4044, 0, 3.7, 0), part(new B(1.9, 0.08, 0.08), 0x3a4044, 0.9, 7.35, 0), part(new B(0.62, 0.1, 0.24), 0x3a4044, 1.75, 7.36, 0), part(new B(0.5, 0.05, 0.18), 0xffffff, 1.75, 7.29, 0)]);
 GEO.mojon = merge([part(new B(0.11, 1.15, 0.05), 0xd9d8d2, 0, 0.42, 0), part(new B(0.115, 0.16, 0.055), 0x15161a, 0, 0.84, 0), part(new B(0.06, 0.1, 0.065), 0xc22a1a, 0, 0.84, 0)]);
+GEO.semA = GEO.semB = VIDA.semaforoGeo(); GEO.toldo = VIDA.toldoGeo();
 BCOL.forEach((c, i) => { GEO['b' + i] = buildingGeo(); });
 { const g = new B(1, 1, 1).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0) p.setZ(i, 0); p.setY(i, p.getY(i) + 0.5); } g.computeVertexNormals(); GEO.gablete = g; // el triángulo del frente va aparte, con el color de la pared; el techo son solo las dos aguas y la base
   const nn = g.attributes.normal, idx = []; for (let i = 0; i < nn.count; i += 3) if (Math.abs(nn.getX(i)) < 0.9) idx.push(i, i + 1, i + 2);
@@ -284,7 +286,7 @@ BCOL.forEach((c, i) => { GEO['b' + i] = buildingGeo(); });
 for (const [k, u0, u1, v1] of [['c1', 0.25, 0.6, 0.16], ['c2', 0.25, 0.6, 0.31], ['g1', 0, 1, 0.16], ['g2', 0, 1, 0.31]]) { // casas y galpones: 1 o 2 filas de ventanas de la misma fachada
   const g = buildingGeo(), uv = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < uv.count; i++) if (Math.abs(n.getY(i)) < 0.5) uv.setXY(i, lerp(u0, u1, uv.getX(i)), uv.getY(i) * v1); GEO[k] = g;
 } // techo a dos aguas
-const CAP = { conifer: 3200, broadleaf: 3200, lejos: 3200, palm: 900, cactus: 500, shrub: 2600, rock: 1300, b0: 500, b1: 500, b2: 500, b3: 500, b4: 500, b5: 500, techo: 3000, c1: 2500, c2: 2000, g1: 700, g2: 700, station: 6, cornisa: 5000, losa: 9000, gablete: 4200, chim: 1800, poste: 90, mojon: 160, farol: 1400 };
+const CAP = { conifer: 3200, broadleaf: 3200, lejos: 3200, palm: 900, cactus: 500, shrub: 2600, rock: 1300, b0: 500, b1: 500, b2: 500, b3: 500, b4: 500, b5: 500, techo: 3000, c1: 2500, c2: 2000, g1: 700, g2: 700, station: 6, cornisa: 5000, losa: 9000, gablete: 4200, chim: 1800, poste: 90, mojon: 160, farol: 1400, semA: 60, semB: 60, toldo: 900 };
 if (!isMobile) { CAP.lejos = 4200; for (let i = 0; i < 6; i++) CAP['b' + i] = 1400; CAP.techo = 4200; CAP.losa = 16000; CAP.cornisa = 9000; CAP.c1 = CAP.c2 = 3500; }
 const inst = {}, casaMat = REAL.fachada(new THREE.MeshStandardMaterial({ roughness: 0.85 }));
 for (const k in CAP) {
@@ -293,7 +295,7 @@ for (const k in CAP) {
   else if (k.length === 2) mat = casaMat;
   if (k === 'techo') { mat = REAL.techoReal(); mat.side = THREE.DoubleSide; }
   if (k === 'gablete') mat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
-  if (k === 'farol') mat = REAL.farol(vcMat);
+  if (k === 'farol') mat = REAL.farol(vcMat); if (k === 'semA') mat = VIDA.semaforoMat('x'); if (k === 'semB') mat = VIDA.semaforoMat('y'); if (k === 'toldo') mat = VIDA.toldoMat; if (k === 'palm') mat = VIDA.palmeraMat;
   if (k === 'shrub') [GEO.shrub, mat] = REAL.arbusto();
   if (k === 'rock') [GEO.rock, mat] = REAL.roca();
   const mesh = new THREE.InstancedMesh(GEO[k], mat, CAP[k]);
@@ -417,6 +419,7 @@ function autoNpc(color, cual) {
   });
   const L = new THREE.Box3().setFromObject(m).getSize(V1).z; return contacto(m, 2.5, L + 0.7);
 }
+function semiNpc(color) { return VIDA.camionLargo(cloneModel('reparto', color), contacto); }
 const CAJAS = [0xe4e2db, 0xe4e2db, 0xe4e2db, 0xc9c5b8, 0xa9b0b4, 0x8fa3ad, 0xb9a57e];
 function npcMesh(type, color, cual) {
   if (type === 'auto' && gltfCache.trafico) return autoNpc(color, cual);
@@ -736,7 +739,8 @@ function buscarCiudades() {
   let m = null, bv = 0; for (const q of CIU.l) { const f = (1.25 - Math.hypot(q.x - px, q.z - pz) / (q.r + 1500)) * Math.sqrt(q.pop + 20) * (q.c === CIU.a ? 1.6 : 1); if (f > bv) { bv = f; m = q; } }
   if (!m) { CIU.a = null; REAL.URB.value.z = 0; return; } CIU.a = m.c; const sn = snapToNetwork(m.c.lat, m.c.lon); let tx = 1, tz = 0; CIU.x = m.x; CIU.z = m.z;
   if (sn) { const { e, k } = sn, a = Math.max(0, k - 1), b = Math.min(e.nseg, k + 1); tx = LX(e.lon[b]) - LX(e.lon[a]); tz = LZ(e.lat[b]) - LZ(e.lat[a]); const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; if (Math.hypot(LX(e.lon[k]) - m.x, LZ(e.lat[k]) - m.z) < m.r) { CIU.x = LX(e.lon[k]); CIU.z = LZ(e.lat[k]); } }
-  CIU.c = tx; CIU.s = tz; REAL.CIU.value.set(CIU.x, CIU.z, tx, tz); REAL.URB.value.set(m.x, m.z, urbEn(m.x, m.z) > 0 ? m.r : 0, smooth(60, 700, m.pop));
+  if (CIU.pais !== m.c.country) { CIU.pais = m.c.country; const G = CIU.reg = VIDA.regionDe(CIU.pais); G.torres.forEach((c, i) => inst['b' + i].mesh.material.color.setHex(c)); G.col = G.col || G.casas.map(c => new THREE.Color(c)); REAL.REG.value.set(G.vidrio, G.ladrillo); }
+  CIU.sem = Math.round(m.c.lat * 100) * 131 + Math.round(m.c.lon * 100); CIU.c = tx; CIU.s = tz; /* sem: cada ciudad con su propia distribución */ REAL.CIU.value.set(CIU.x, CIU.z, tx, tz); REAL.URB.value.set(m.x, m.z, urbEn(m.x, m.z) > 0 ? m.r : 0, smooth(60, 700, m.pop));
 }
 const medioAncho = k => k === 0 ? 13 : k % 4 === 0 ? 10 : 7, esPlaza = (i, j) => ((i * 7 + j * 13) % 19 + 19) % 19 === 0;
 const VER = 4; // ancho de vereda
@@ -1275,32 +1279,58 @@ function costados() {
   }
   cables.geometry.dispose(); cables.geometry = new THREE.BufferGeometry(); cables.geometry.setAttribute('position', new THREE.Float32BufferAttribute(cab, 3)); cables.visible = cab.length > 0;
 }
+/* carteles de ruta: velocidad, destinos, número de ruta y aviso de curva, cada 700 m y para las dos manos */
+const senales = new VIDA.Senales(scene);
+function destinos(lat, lon, fx, fz, pais) {
+  const l = []; for (const p of nearPlaces(lat, lon, 4)) { const d = hav(lon, lat, p.lon, p.lat); if (d < 4000 || d > 260000) continue; const ex = (p.lon - lon) * Math.cos(lat * RAD) * MLON, ez = (lat - p.lat) * MLAT, co = (ex * fx + ez * fz) / Math.hypot(ex, ez); if (co > 0.8) l.push([p, d, Math.sqrt(p.pop + 8) / (d + 25000) * co * co]); }
+  l.sort((a, b) => b[2] - a[2]); return l.slice(0, 2).sort((a, b) => a[1] - b[1]).map(([p, d]) => [p.name, Math.max(1, Math.round(d * 1.12 / (pais === 'Estados Unidos' ? 1609 : 1000)))]);
+}
+function carteles() {
+  senales.vaciar(); const ya = [];
+  for (const p of pieces.values()) {
+    if (p.e.cls > 2 || segDist(px, pz, p.xs[0], p.zs[0], p.xs[p.n], p.zs[p.n]) > 900) continue; const a = p.e.cum[p.i] / WK, b = p.e.cum[p.i + 1] / WK, hw = ROADW[p.e.cls] / 2;
+    for (const g of [1, -1]) for (let k = Math.ceil((a - 120 * g) / 350); k * 350 + 120 * g < b; k++) {
+      const u = (k * 350 + 120 * g - a) / (b - a) * p.n; if (u < 0) continue; const q = clamp(Math.floor(u), 0, p.n - 1), f = u - q, tx = (p.xs[q + 1] - p.xs[q]) / p.sl[q] * g, tz = (p.zs[q + 1] - p.zs[q]) / p.sl[q] * g, off = hw + 2.7, x = lerp(p.xs[q], p.xs[q + 1], f) - tz * off, z = lerp(p.zs[q], p.zs[q + 1], f) + tx * off; if (Math.hypot(x - px, z - pz) > 850) continue; // t: sentido de marcha del que lo lee
+      let tipo = null, d = null; const ad = advance({ eid: p.eid, i: p.i, u, dir: g }, 110, straightest), gi = ad.lost || ad.end || !isFinite(ad.tx) ? 0 : tx * ad.tz - tz * ad.tx;
+      if (Math.abs(gi) > 0.5) { tipo = 'curva'; d = { l: gi > 0 ? 1 : -1 }; } else if (k % 2) continue;
+      const lat = lat0 - z / MLATK, lon = lon0 + x / kx, np = nearestPlace(lat, lon, 4), pais = np ? np.p.country : country; if (!tipo) { const t = ((k >> 1) % 3 + 3) % 3, n = p.e.name && (p.e.name.match(/\d+/) || [])[0]; if (t === 1 && n) { tipo = 'ruta'; d = { n }; } else if (t === 2) { const l = destinos(lat, lon, tx, tz, pais); if (l.length) { tipo = 'destino'; d = { l }; } } if (!tipo) { tipo = 'vel'; d = { cls: Math.min(2, p.e.cls) }; } }
+      const y = groundY(x, z); if (y < TI.water + 0.4 || TI.pl > 0 || TI.urb > 0.08 || TI.d < TI.hw + 1.8 || !libre(x, z, 1.5) || ya.some(e => Math.hypot(e[0] - x, e[1] - z) < 40)) continue; ya.push([x, z]);
+      const rot = Math.atan2(-tx, -tz); senales.poner(tipo, d, pais, x, y, z, rot); for (const e of tipo === 'destino' ? [-1.1, 1.1] : [0]) solido({ x: x + Math.cos(rot) * e, z: z - Math.sin(rot) * e, r: 0.08 }, 1);
+    }
+  }
+}
 /* edificios de las ciudades: cada manzana se llena por el borde, pegados unos a otros y contra la vereda, con el centro libre */
-const CASAC = [0xe2dccb, 0xd8c9a4, 0xc9b89a, 0xcfcabd, 0xb9c0c0, 0xd9b79a, 0xb98a72, 0xe8e6de].map(c => new THREE.Color(c));
+const comercios = new VIDA.Comercios(scene, isMobile ? 260 : 800), parados = new VIDA.Estacionados(scene, isMobile), MC = new THREE.Matrix4(), CARA = [Math.PI, 0, -Math.PI / 2, Math.PI / 2]; // CARA: giro para mirar a -w, +w, -u, +u
+loadModel('trafico').then(q => { if (q) parados.preparar((c, t) => autoNpc(c, t)); });
 function manzanas() {
-  if (!CIU.a) return; const P = CIU.P, R = isMobile ? 800 : 1250, c = CIU.c, s_ = CIU.s, rot = Math.atan2(-s_, c), ox = px - CIU.x, oz = pz - CIU.z, u0 = ox * c + oz * s_, w0 = -ox * s_ + oz * c;
+  comercios.n = 0; parados.vaciar(); VIDA.SEM.l = []; if (!CIU.a) return comercios.listo(); const REG = CIU.reg, CASAC = REG.col; const P = CIU.P, R = isMobile ? 800 : 1250, c = CIU.c, s_ = CIU.s, rot = Math.atan2(-s_, c), ox = px - CIU.x, oz = pz - CIU.z, u0 = ox * c + oz * s_, w0 = -ox * s_ + oz * c;
   const mundo = (u, w) => [CIU.x + u * c - w * s_, CIU.z + u * s_ + w * c], L = []; for (let i = Math.floor((u0 - R) / P); i <= Math.floor((u0 + R) / P); i++) for (let j = Math.floor((w0 - R) / P); j <= Math.floor((w0 + R) / P); j++) { const d = Math.hypot((i + 0.5) * P - u0, (j + 0.5) * P - w0); if (d < R) L.push([d, i, j]); }
   L.sort((a, b) => a[0] - b[0]); const Y = new Float32Array(9);
   for (const [dist, i, j] of L) {
-    const m = mundo((i + 0.5) * P, (j + 0.5) * P), f = urbEn(m[0], m[1]); if (f < 0.05 || esPlaza(i, j)) continue; const H = k => hash(i * 7 + 3, j * 5 + 1, k), pop = CIU.l.reduce((a, q) => Math.hypot(q.x - m[0], q.z - m[1]) < q.r && q.pop > a ? q.pop : a, 0);
+    const m = mundo((i + 0.5) * P, (j + 0.5) * P), f = urbEn(m[0], m[1]); if (f < 0.05 || esPlaza(i, j)) continue; const H = k => hash(i * 7 + 3 + CIU.sem, j * 5 + 1, k), pop = CIU.l.reduce((a, q) => Math.hypot(q.x - m[0], q.z - m[1]) < q.r && q.pop > a ? q.pop : a, 0);
     const a0 = i * P + medioAncho(i) + VER, a1 = (i + 1) * P - medioAncho(i + 1) - VER, b0 = j * P + medioAncho(j) + VER, b1 = (j + 1) * P - medioAncho(j + 1) - VER, W = a1 - a0, D = b1 - b0; let mn = 1e9, mx = -1e9, agua = false;
     for (let q = 0; q < 9; q++) { const g = mundo(a0 + W * (q % 3) / 2, b0 + D * Math.floor(q / 3) / 2); Y[q] = terrainH(g[0], g[1], 8); if (Y[q] < TI.water + 0.5) agua = true; mn = Math.min(mn, Y[q]); mx = Math.max(mx, Y[q]); } if (agua || mx - mn > 42) continue;
     const suelo = (u, w) => { const x = clamp((u - a0) / W, 0, 1) * 2, z = clamp((w - b0) / D, 0, 1) * 2, p = Math.min(1, Math.floor(x)), q = Math.min(1, Math.floor(z)), k = q * 3 + p; return lerp(lerp(Y[k], Y[k + 1], x - p), lerp(Y[k + 3], Y[k + 4], x - p), z - q); };
     const centro = smooth(0.3, 0.75, f) * smooth(60, 1500, pop), barrio = 5 + 6 * smooth(20, 500, pop), casas = f < 0.22 + 0.5 * (1 - smooth(30, 800, pop)), ralo = smooth(0.05, 0.25, f), lotes = []; let n = 0;
     const fondo = casas ? 14 : 22 + 5 * H(1), fila = (largo, paso) => { const k = Math.max(1, Math.round(largo / paso)), q = []; let t = 0; for (let g = 0; g < k; g++) { const w = 0.7 + 0.6 * H(20 + n * 3 + g); q.push(w); t += w; } return q.map(w => w / t * largo); };
-    for (const lado of [0, 1]) { let u = a0; for (const w of fila(W, casas ? 13 : 21)) { lotes.push([u + w / 2, lado ? b1 - fondo / 2 : b0 + fondo / 2, w, fondo]); u += w; n++; } }
-    for (const lado of [0, 1]) { let u = b0 + fondo; for (const w of fila(D - 2 * fondo, casas ? 13 : 21)) { lotes.push([lado ? a1 - fondo / 2 : a0 + fondo / 2, u + w / 2, fondo, w]); u += w; n++; } }
-    lotes.forEach(([u, w, sx, sz], k) => {
+    for (const lado of [0, 1]) { let u = a0; for (const w of fila(W, casas ? 13 : 21)) { lotes.push([u + w / 2, lado ? b1 - fondo / 2 : b0 + fondo / 2, w, fondo, lado]); u += w; n++; } }
+    for (const lado of [0, 1]) { let u = b0 + fondo; for (const w of fila(D - 2 * fondo, casas ? 13 : 21)) { lotes.push([lado ? a1 - fondo / 2 : a0 + fondo / 2, u + w / 2, fondo, w, 2 + lado]); u += w; n++; } }
+    lotes.forEach(([u, w, sx, sz, cara], k) => {
       if (H(100 + k) > 0.35 + 0.65 * ralo) return; const g = mundo(u, w), x = g[0], z = g[1];
       if (HIT && Math.hypot(x - HIT.cx, z - HIT.cz) < (HIT.h.id === 'obelisco' ? 42 : Math.min(HIT.r1, 260)) || EXPL.some(q => Math.hypot(q.x - x, q.z - z) < 48)) return;
       if (dfSample(x, z) < 130) for (const [a, b] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]) { const e = mundo(u + a * sx / 2, w + b * sz / 2), rp = nearRoad(e[0], e[1]); if (rp >= 0 && NR.d < RPw[rp] + 3.5) return; }
       const eq = [suelo(u - sx / 2, w - sz / 2), suelo(u + sx / 2, w - sz / 2), suelo(u - sx / 2, w + sz / 2), suelo(u + sx / 2, w + sz / 2)], bajo = Math.min(...eq); if (Math.max(...eq) - bajo > 8) return; // en cuesta fuerte no se construye
-      const q = H(200 + k), id = Math.abs(i * 911 + j * 357 + k), y = suelo(u, w); let h = casas ? 3.4 + 3.4 * q * q : lerp(barrio * (0.7 + 0.6 * q), 21 + 17 * q, centro); if (centro > 0.55 && H(300 + k) < 0.09) h = 46 + 38 * q; if (h > 7 && h < 9.2) h = 9.2;
+      const q = H(200 + k), id = Math.abs(i * 911 + j * 357 + k), y = suelo(u, w); let h = casas ? 3.4 + 3.4 * q * q : lerp(barrio * (0.7 + 0.6 * q), (21 + 17 * q) * REG.alto, centro); if (centro > 0.55 && H(300 + k) < REG.torre) h = 46 + 38 * q; if (h > 7 && h < 9.2) h = 9.2;
       const ht = h + 0.5 + 0.07 * Math.max(sx, sz), base = y - 0.5 - 0.07 * Math.max(sx, sz) + 0.3;
       if (h < 9) { // casa o local bajo
         const t = h < 5 ? 'c1' : 'c2', mm = inst[t]; if (mm.n >= mm.cap) return; const jar = casas ? 0.86 : 1; put(t, x, z, rot, sx * jar, ht, sz * jar, base); mm.mesh.setColorAt(mm.n - 1, CASAC[Math.floor(H(400 + k) * CASAC.length)]);
-        if (casas && dist < 900) dosAguas(x, z, rot, sx * jar, sz * jar, y + 0.3 + h, 0.3, 0.6, id, CASAC[Math.floor(H(400 + k) * CASAC.length)]);
+        if (!casas || H(600 + k) > REG.techo) put('cornisa', x, z, rot, sx * jar + 0.24, 0.3, sz * jar + 0.24, y + 0.3 + h - 0.05); else if (dist < 900) dosAguas(x, z, rot, sx * jar, sz * jar, y + 0.3 + h, 0.3, 0.6, id, CASAC[Math.floor(H(400 + k) * CASAC.length)]);
       } else { const t = 'b' + Math.floor(H(400 + k) * 6); if (inst[t].n >= inst[t].cap) return; put(t, x, z, rot, sx, ht, sz, base); if (dist < 700) volumenes(t, x, z, rot, sx, sz, y + 0.3, h, id); else put('cornisa', x, z, rot, sx + 0.3, 0.3, sz + 0.3, y + 0.3 + h - 0.1); }
+      if (dist < 620 && Math.max(...eq) - bajo < 2.5 && H(700 + k) < (casas ? 0.1 : 0.35 + 0.4 * centro)) { // local a la calle
+        const jar = casas ? 0.86 : 1, lar = Math.min(6.5, (cara < 2 ? sx : sz) * 0.6), fo = (cara < 2 ? sz : sx) / 2 * jar, s = cara % 2 ? 1 : -1, en = (d, h_) => { const o = cara < 2 ? mundo(u, w + s * (fo + d)) : mundo(u + s * (fo + d), w); return V1.set(o[0], y + h_, o[1]); };
+        QQ.setFromAxisAngle(YAX, rot + CARA[cara]); comercios.poner(MC.compose(en(0.14, 2.88), QQ, SC.set(lar, lar > 4 ? 0.95 : 0.8, 0.2)), REG.idioma, Math.floor(H(800 + k) * 16));
+        const tm = inst.toldo; if (H(900 + k) < 0.55 && tm.n < tm.cap) { const p = en(0.05, 1.98); put('toldo', p.x, p.z, rot + CARA[cara], lar, 1, 1.25, p.y); tm.mesh.setColorAt(tm.n - 1, VIDA.TOLDOS[Math.floor(H(950 + k) * 6)]); }
+      }
       if (bajo < base + 0.4) zocalo(x, z, rot, sx, sz, base, bajo - 0.6);
     });
   }
@@ -1313,6 +1343,22 @@ function manzanas() {
       put('farol', x, z, rot + [Math.PI, 0, Math.PI / 2, -Math.PI / 2][l], 1, 1, 1); solido({ x, z, r: 0.14 }, 1);
     }
   }
+  // autos estacionados contra el cordón, mirando en el sentido de su mano
+  for (const [dist, i, j] of L) {
+    if (dist > 430) break; const lados = [[i * P + medioAncho(i) - 1.15, 0, 0], [(i + 1) * P - medioAncho(i + 1) + 1.15, 0, Math.PI], [j * P + medioAncho(j) - 1.15, 1, -Math.PI / 2], [(j + 1) * P - medioAncho(j + 1) + 1.15, 1, Math.PI / 2]], d0 = [j * P + medioAncho(j) + 9, i * P + medioAncho(i) + 9], d1 = [(j + 1) * P - medioAncho(j + 1) - 9, (i + 1) * P - medioAncho(i + 1) - 9];
+    lados.forEach(([f, eje, g], l) => { for (let t = d0[eje], k = 0; t < d1[eje]; t += 6, k++) {
+      const h = hash(i * 31 + l, j, k + 40), [x, z] = eje ? mundo(t, f) : mundo(f, t), ur = urbEn(x, z); if (ur < 0.08 || h > 0.2 + 0.5 * ur) continue; const rp = nearRoad(x, z);
+      if (rp >= 0 && NR.d < RPw[rp] + 3.2 || EXPL.some(q => Math.hypot(q.x - x, q.z - z) < 45) || HIT && Math.hypot(x - HIT.cx, z - HIT.cz) < 24) continue;
+      const a = rot + g, sx = Math.sin(a), cz = Math.cos(a), y0 = terrainH(x - sx * 1.4, z - cz * 1.4, 8), y1 = terrainH(x + sx * 1.4, z + cz * 1.4, 8), y = (y0 + y1) / 2; if (y < TI.water + 0.5 || Math.abs(y0 - y1) > 0.9) continue; // y0: trompa
+      parados.poner(x, y + 0.02, z, a, Math.atan2(y0 - y1, 2.8), Math.floor(hash(i, j * 17 + l, k + 90) * 10)); solido({ x, z, c: Math.cos(a), s: Math.sin(a), hx: 0.88, hz: 2.1 }, 2.3);
+    } });
+  }
+  // semáforos: donde la ruta de entrada, que hace de avenida, cruza otra avenida
+  for (let i = Math.ceil((u0 - 900) / P / 4) * 4; i * P < u0 + 900; i += 4) {
+    const q = mundo(i * P, 0), rp = nearRoad(q[0], q[1]); if (urbEn(q[0], q[1]) < 0.25 || rp < 0 || NR.d > 9 || EXPL.some(e => Math.hypot(e.x - q[0], e.z - q[1]) < 60)) continue; const mx = medioAncho(i), mz = medioAncho(0); VIDA.SEM.l.push({ x: q[0], z: q[1], c, s: s_, mx, mz });
+    for (const [du, dw, g, t] of [[-mx - 0.9, mz + 0.8, -Math.PI / 2, 'semA'], [mx + 0.9, -mz - 0.8, Math.PI / 2, 'semA'], [mx + 0.8, mz + 0.9, 0, 'semB'], [-mx - 0.8, -mz - 0.9, Math.PI, 'semB']]) { const e = mundo(i * P + du, dw), r2 = nearRoad(e[0], e[1]); if (r2 >= 0 && NR.d < RPw[r2] + 1.2) continue; put(t, e[0], e[1], rot + g, 1, 1, 1); solido({ x: e[0], z: e[1], r: 0.16 }, 1); }
+  }
+  comercios.listo(); if (inst.toldo.mesh.instanceColor) inst.toldo.mesh.instanceColor.needsUpdate = true;
   for (const k of ['techo', 'gablete', 'c1', 'c2']) if (inst[k].mesh.instanceColor) inst[k].mesh.instanceColor.needsUpdate = true;
 }
 /* piso de los paradores: una grilla apoyada en groundY, así el auto pisa justo lo que se ve */
@@ -1387,7 +1433,7 @@ function buildProps() {
       }
     }
   }
-  manzanas(); costados(); // al final: ya se sabe dónde quedó cada edificio
+  manzanas(); costados(); carteles(); // al final: ya se sabe dónde quedó cada edificio
   for (const k in inst) { const m = inst[k]; for (const q of m.parts || [m.mesh]) q.count = m.n; m.mesh.instanceMatrix.needsUpdate = true; }
 }
 
@@ -1400,27 +1446,28 @@ function spawnNpc() {
   const st = { eid: nav.eid, i: nav.i, u: nav.u, dir: nav.dir };
   advance(st, 500 + Math.random() * 500, straightest); if (st.lost || st.end) return;
   if (Math.random() < 0.55) st.dir = -st.dir;
-  const truck = Math.random() < 0.25, mesh = npcMesh(truck ? 'truck' : 'auto', NCOL[Math.floor(Math.random() * NCOL.length)]), vd = (truck ? 62 : 78) / 3.6 + Math.random() * 7;
+  const truck = Math.random() < 0.25, largo = truck && gltfCache.reparto && nav.e.cls < 2 && Math.random() < (cityNow ? 0.2 : 0.55), col = NCOL[Math.floor(Math.random() * NCOL.length)], mesh = largo ? semiNpc(col) : npcMesh(truck ? 'truck' : 'auto', col), vd = (truck ? 62 : 78) / 3.6 + Math.random() * 7;
   scene.add(mesh); const ruedas = []; mesh.traverse(o => { if (/^Wheel_/.test(o.name)) ruedas.push(o); });
-  const corto = mesh.userData.largo === 6; npcs.push({ st, v: vd, vd, la: 0, masa: truck ? (corto ? 3 : 6) : 1, cir: truck ? (corto ? [2, 0.7, -0.7, -2] : [3.4, 1.2, -1.2, -3.4]) : [1.15, -1.15], mesh, ruedas, rad: truck ? (corto ? 3.1 : 4.4) : 2.2, espera: 0, pasa: 0, boc: 0 });
+  const corto = mesh.userData.largo === 6; mesh.rotation.order = 'YXZ'; VIDA.luces(mesh); npcs.push({ st, v: vd, vd, la: 0, masa: largo ? 9 : truck ? (corto ? 3 : 6) : 1, acop: mesh.userData.acoplado, cir: largo ? [2.2, 0, -2.2, -4.4, -6.6, -8.8, -11, -12] : truck ? (corto ? [2, 0.7, -0.7, -2] : [3.4, 1.2, -1.2, -3.4]) : [1.15, -1.15], mesh, ruedas, rad: largo ? 3.6 : truck ? (corto ? 3.1 : 4.4) : 2.2, cola: largo ? 12.6 : 0, espera: 0, pasa: 0, boc: 0 });
 }
 /* cada vehículo mira quién tiene adelante: frena, toca bocina, se corre a la banquina o pasa al que está detenido */
 function manejarNpc(n, dt) {
-  const st = n.st, carr = st.cls === 2 ? 1.9 : 2.3, mano = n.pasa ? -carr : carr, yo = { x: px, z: pz, vx: Math.sin(heading) * v + Math.cos(heading) * vLat, vz: -Math.cos(heading) * v + Math.sin(heading) * vLat, rad: VEH[S.veh].rad, yo: 1 };
+  const st = n.st, carr = st.cls === 2 ? 1.9 : 2.3, mano = n.pasa ? -carr : carr, yo = { x: px, z: pz, vx: Math.sin(heading) * v + Math.cos(heading) * vLat, vz: -Math.cos(heading) * v + Math.sin(heading) * vLat, rad: VEH[S.veh].rad, yo: 1, rojo: VIDA.semaforoAdelante(px, pz, Math.sin(heading), -Math.cos(heading), 0) < 40 }; n.rojo = 0;
   let vt = n.vd * (1 - 0.18 * CL.moj - 0.4 * CL.suelo - 0.35 * CL.nieb), corre = 0, frente = 1e9, tapa = null;
   { const c = { ...st }; advance(c, 14 + n.v * 1.3, straightest); if (!c.lost && !c.end && isFinite(c.tx)) { const an = Math.acos(clamp(c.tx * st.tx + c.tz * st.tz, -1, 1)); if (an > 0.12) vt = Math.min(vt, Math.max(5, Math.sqrt(4.5 * (14 + n.v * 1.3) / an))); } else if (c.end) vt = Math.min(vt, 6); }
   for (const o of [yo, ...npcs]) {
     if (o === n || !isFinite(o.x)) continue; const dx = o.x - n.x, dz = o.z - n.z, f = dx * st.tx + dz * st.tz, s = -dx * st.tz + dz * st.tx + n.la, va = (o.vx || 0) * st.tx + (o.vz || 0) * st.tz; if (f < -9 || f > 130) continue; // s: posición respecto del eje de la ruta
     if (va < -2 && f > 0) { frente = Math.min(frente, f); if (Math.abs(s - n.la) < 2.8 && f < 90) { corre = clamp(s + (s > n.la + 0.3 ? -2.9 : 2.9), -4, 5.6) - mano; vt = Math.min(vt, 13); /* esquiva por el lado con más lugar */ if (o.yo && n.boc <= 0 && f < 60) { n.boc = 4; if (SON) SON.bocina(0.05 + 0.13 * (1 - f / 75)); } } if (Math.abs(s - n.la) < 1.3 && f < 32) vt = 0; continue; }
-    const libre = f - n.rad - o.rad - 2.5; if (f > 0 && Math.abs(s - n.la) < 1.75) { vt = Math.min(vt, Math.sqrt(Math.max(0, 2 * 3.6 * (libre - n.v * 0.5))) + Math.max(0, va)); if (va < 3 && libre < 22) tapa = o; } if (n.pasa && Math.abs(s - carr) < 1.9) n.pasa = 0.8;
+    const libre = f - n.rad - (o.cola || o.rad) - 2.5; if (f > 0 && Math.abs(s - n.la) < 1.75) { vt = Math.min(vt, Math.sqrt(Math.max(0, 2 * 3.6 * (libre - n.v * 0.5))) + Math.max(0, va)); if (va < 3 && libre < 22) { if (o.rojo) n.rojo = 1; else tapa = o; } } if (n.pasa && Math.abs(s - carr) < 1.9) n.pasa = 0.8;
   }
+  { const l = VIDA.semaforoAdelante(n.x, n.z, st.tx, st.tz, n.v * n.v / 7) - n.rad; if (l < 100) { vt = Math.min(vt, Math.sqrt(Math.max(0, 7 * (l - 0.4 - n.v * 0.3)))); n.rojo = 1; } if (n.rojo) tapa = null; }
   n.boc -= dt; n.espera = tapa ? n.espera + dt : 0; if (tapa && n.espera > 1.2 && n.boc <= 0 && tapa.yo) { n.boc = 7; if (SON) SON.bocina(0.1); }
   if (n.espera > 2.6 && frente > 110) { n.pasa = 3.5; n.espera = 0; } if (n.pasa) { n.pasa = Math.max(0, n.pasa - dt); if (frente < 70 && !tapa) n.pasa = 0; vt = Math.min(vt < 1 ? 6 : vt, 11); }
   n.v = Math.max(0, n.v + clamp(vt - n.v, -7.5 * dt * (1 - 0.4 * CL.suelo), 1.9 * dt)); const la0 = n.la, giro = corre ? 2.6 : 2; n.la += clamp(mano + corre - n.la, -giro * dt, giro * dt) * Math.min(1, n.v / 4); n.gira = Math.atan2((n.la - la0) / dt, Math.max(4, n.v));
 }
 function updateNpcs(dt) {
-  if (dt <= 0) return; const cls = nav ? nav.e.cls : 2, max = (cls === 0 ? 6 : cls === 1 ? 4 : 2) + (cityNow ? 3 : 0);
-  npcTimer -= dt; if (npcTimer < 0) { npcTimer = 1.5 + Math.random() * 4; if (npcs.length < max) spawnNpc(); }
+  if (dt <= 0) return; const cls = nav ? nav.e.cls : 2, max = (cls === 0 ? 6 : cls === 1 ? 4 : 2) + (cityNow ? (isMobile ? 3 : 7) : 0); VIDA.andarSemaforos(dt);
+  npcTimer -= dt; if (npcTimer < 0) { npcTimer = (cityNow ? 0.8 : 1.5) + Math.random() * (cityNow ? 2 : 4); if (npcs.length < max) spawnNpc(); }
   let cerca = null;
   for (let k = npcs.length - 1; k >= 0; k--) {
     const n = npcs[k], st = n.st; let y, tx, tz;
@@ -1433,8 +1480,10 @@ function updateNpcs(dt) {
       n.x = st.x - st.tz * n.la; n.z = st.z + st.tx * n.la; n.vx = st.tx * n.v; n.vz = st.tz * n.v; const g = Math.atan2(st.tx, -st.tz) + (n.gira || 0); n.giro = g; tx = Math.sin(g); tz = -Math.cos(g); y = st.y;
     }
     const dx = n.x - px, dz = n.z - pz, d = Math.hypot(dx, dz); if (st.lost || (st.end && !n.golpe) || !isFinite(st.x) || !isFinite(d) || d > (n.golpe ? 700 : 1500)) { scene.remove(n.mesh); npcs.splice(k, 1); continue; }
-    n.mesh.position.set(n.x, y, n.z); n.mesh.rotation.y = -n.giro; for (const w of n.ruedas) w.rotation.x -= n.v / (w.position.y || 0.42) * dt; if (!cerca || d < cerca.d) cerca = { d, v: Math.hypot(n.vx - Math.sin(heading) * v, n.vz + Math.cos(heading) * v) };
-    if (d < n.rad + 5) for (const a of VEH[S.veh].cir) for (const b of n.cir) { // círculos contra círculos
+    n.mesh.position.set(n.x, y, n.z); n.mesh.rotation.y = -n.giro;
+    if (d < 500) { const l = n.acop ? 5 : 1.6, a = groundY(n.x + tx * 1.6, n.z + tz * 1.6), b = groundY(n.x - tx * l, n.z - tz * l), c = Math.atan2(a - b, l + 1.6); n.cab = n.cab === undefined ? c : lerp(n.cab, c, Math.min(1, dt * 6)); n.mesh.rotation.x = n.golpe ? n.mesh.rotation.x : n.cab; } // acompaña la pendiente
+    if (n.acop) { if (n.gA === undefined) n.gA = n.giro; n.gA += Math.sin(n.giro - n.gA) * n.v / 9 * dt; const q = clamp(wrap(n.giro - n.gA), -1.2, 1.2); n.gA = n.giro - q; n.acop.rotation.y = q; } // el acoplado sigue al camión con retraso en las curvas for (const w of n.ruedas) w.rotation.x -= n.v / (w.position.y || 0.42) * dt; if (!cerca || d < cerca.d) cerca = { d, v: Math.hypot(n.vx - Math.sin(heading) * v, n.vz + Math.cos(heading) * v) };
+    if (d < (n.cola || n.rad) + 5) for (const a of VEH[S.veh].cir) for (const b of n.cir) { // círculos contra círculos
       const x = px + Math.sin(heading) * a, z = pz - Math.cos(heading) * a, ex = x - n.x - tx * b, ez = z - n.z - tz * b, l = Math.hypot(ex, ez), R = n.masa > 1 ? 2.1 : 1.85; if (l >= R || l < 0.01) continue;
       const fza = rebotar(ex / l, ez / l, R - l, n); if (fza > 1.2) { n.golpe = n.golpe && n.golpe < 4 ? n.golpe : 0.01; n.w = clamp(n.w || 0, -1, 1) + (tx * ez - tz * ex) / l * Math.sign(b) * fza * 0.14 / n.masa; }
     }
@@ -2160,7 +2209,7 @@ function updateSky(dt) {
   night = key === 'night' ? 1 : key === 'sunset' ? 0.6 : 0;
   { let q = null, bd = 700; for (const e of EXPL) { const d = Math.hypot(e.x - px, e.z - pz); if (d < bd) { bd = d; q = e; } } // luz del techo del parador más cercano
     luzParador.intensity = q && night > 0.5 ? 9 : 0; if (q) luzParador.position.set(q.x + 0.5 * q.tx + 4.5 * q.tz, q.y + 5.7, q.z + 0.5 * q.tz - 4.5 * q.tx); }
-  headlight.intensity = night > 0.5 ? 2600 : 0; REAL.NOC.value = night;
+  headlight.intensity = night > 0.5 ? 2600 : 0; REAL.NOC.value = night; senales.noche(night); VIDA.nocheTrafico(night);
   renderer.toneMappingExposure = key === 'night' ? 1.25 : 1.0;
   { const g = CL.nub, luz = key === 'day' ? 1 : key === 'sunset' ? 0.5 : 0.045; fogT.setRGB(0.5, 0.54, 0.59).multiplyScalar(luz * (1 - 0.25 * CL.llu + 0.25 * CL.nieb + 0.2 * CL.nie)); scene.fog.color.lerp(fogT, clamp(g * 0.95, 0, 1)); if (rayo > 0) scene.fog.color.lerp(fogT.setRGB(1, 1, 1), rayo * 0.5);
     scene.fog.far = 9500 * 0.78 ** g * 0.34 ** CL.llu * 0.13 ** CL.nie * 0.03 ** CL.nieb; sun.intensity *= 1 - 0.88 * clamp(g * 1.1 - 0.1, 0, 1); scene.environmentIntensity *= 1 - 0.3 * g + rayo; hemi.intensity += (0.35 * g * luz) + rayo;
@@ -2250,6 +2299,7 @@ function sim(dt) {
       else {
         st = apuntar(a, carril, sup); let target = Math.min(pilot.target, velCurva(sup));
         for (const n of npcs) { const dx = n.x - px, dz = n.z - pz, f = dx * Math.sin(heading) - dz * Math.cos(heading), s = Math.abs(dx * Math.cos(heading) + dz * Math.sin(heading)); if (f > 0 && f < 14 + v * 2.2 && s < 2 && n.st.tx * Math.sin(heading) - n.st.tz * Math.cos(heading) > 0) target = Math.min(target, n.v); }
+        { const l = VIDA.semaforoAdelante(px, pz, Math.sin(heading), -Math.cos(heading), v * v / 7) - VEH[S.veh].rad; if (l < 100) target = Math.min(target, Math.sqrt(Math.max(0, 6 * (l - 0.5 - v * 0.4)))); } // semáforo en rojo
         thr = v < target ? clamp((target - v) * 0.6, 0, 1) : 0; brk = v > target + 0.7 ? clamp((v - target) * 0.5, 0, 1) : 0;
       }
     }
@@ -2285,7 +2335,7 @@ function loop(now) {
       elevUpdate(now); updatePieces(false); { const todo = terrainForce; updateTerrain(); updateGrass(dt); bosque.update(px, pz, todo); }
       if (frame % 3 === 0 || !nav) nav = findNav(260);
       if (propsDirty || Math.hypot(px - lastPropX, pz - lastPropZ) > 170) buildProps();
-      updateClima(dt); updateNpcs(dt);
+      updateClima(dt); updateNpcs(dt); parados.acercar(px, pz);
       slowT -= dt; if (slowT < 0) { slowT = 0.5; updateSlowHud(); save(false); tickPlan(); const g = ENDS[S.dir]; if (hav(curLon(), curLat(), g.lon, g.lat) < 1800 * WK) { win(); } if (mapS.open && frame % 4 === 0) drawMap(); }
       if (S) updateHud();
     }
@@ -2329,7 +2379,7 @@ fetch('roads.json').then(r => r.json()).then(d => {
   const hot = migrar(window.claude && window.claude.hot && window.claude.hot.data);
   savedGame = (hot && hot.veh && VEH[hot.veh] ? hot : null) || loadLocal(); offerContinue();
   initCloud();
-  window.__game = { buildProps, solidos, npcMesh, ZONA, zonaAt, get S() { return S; }, get nav() { return nav; }, pieces, npcs, edges, set v(x) { v = x; }, get v() { return v; }, pilot, togglePilot, requestStop, QUAL, applyQuality, renderer, LV, terrainH, groundY, EXPL, paradores, auto(x, z, h) { px = x; pz = z; heading = h; v = vLat = 0; camSnap = true; nav = findNav(60); }, pos: () => ({ x: px, y: carY, z: pz }), TI, TB, inst, grassMesh, flowerMesh, buildLevel, ELEV, elevAt, places, placeAt, toRoad() { const n = findNav(5000); if (n) { px = n.x; pz = n.z; nav = findNav(50); } }, teleport(lat, lon) { const sn = snapToNetwork(lat, lon); placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn); }, addTime, inst };
+  window.__game = { buildProps, solidos, VIDA, CIU, parados, comercios, senales, semiNpc, scene, camera, npcMesh, ZONA, zonaAt, get S() { return S; }, get nav() { return nav; }, pieces, npcs, edges, set v(x) { v = x; }, get v() { return v; }, pilot, togglePilot, requestStop, QUAL, applyQuality, renderer, LV, terrainH, groundY, EXPL, paradores, auto(x, z, h) { px = x; pz = z; heading = h; v = vLat = 0; camSnap = true; nav = findNav(60); }, pos: () => ({ x: px, y: carY, z: pz }), TI, TB, inst, grassMesh, flowerMesh, buildLevel, ELEV, elevAt, places, placeAt, toRoad() { const n = findNav(5000); if (n) { px = n.x; pz = n.z; nav = findNav(50); } }, teleport(lat, lon) { const sn = snapToNetwork(lat, lon); placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn); }, addTime, inst };
   requestAnimationFrame(loop);
 }).catch(err => { $('loadTxt').textContent = 'No se pudieron cargar las rutas. Recargá la página.'; console.error(err); });
 })();

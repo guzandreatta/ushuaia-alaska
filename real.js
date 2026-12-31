@@ -124,6 +124,7 @@ export function calzada() {
   { float g = texture2D(uD, vW.xz / 7.0).g, n = texture2D(uD, vW.xz / 2.3).b; diffuseColor.rgb = mix(vec3(0.058, 0.058, 0.062) * (0.6 + 0.45 * g + 0.35 * n) * (1.0 - 0.4 * uMoj), vec3(0.72, 0.77, 0.83), uNie * 0.55); }`).replace('#include <emissivemap_fragment>', LUZ_PISO); };
   clave(m, 'calzada'); return m;
 }
+export const REG = { value: new THREE.Vector2(0.25, 0.25) }; // región: parte de torres vidriadas y parte de edificios de ladrillo
 export const NOC = { value: 0 }; // 0 de día, 1 de noche: prende ventanas
 let muros = null;
 export function fachada(mat) {
@@ -131,7 +132,7 @@ export function fachada(mat) {
   muros.then(([a, n]) => {
     clave(mat, 'fachada');
     mat.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, { uA: { value: a }, uN: { value: n }, uD: { value: desg }, uNoc: NOC, uMoj: MOJ });
+      Object.assign(sh.uniforms, { uA: { value: a }, uN: { value: n }, uD: { value: desg }, uNoc: NOC, uMoj: MOJ, uReg: REG });
       sh.vertexShader = 'varying vec2 vF; varying vec3 vA; varying vec3 vTg; varying vec3 vUp; flat varying vec4 vS; flat varying float vTe;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
   { vec3 es = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); bool lx = abs(normal.x) > 0.5; float ma = max(es.x, es.z);
@@ -140,7 +141,7 @@ export function fachada(mat) {
     vec2 q = floor(instanceMatrix[3].xz * 2.0); vS = vec4(fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453), fract(sin(dot(q, vec2(39.346, 11.135))) * 24634.6345), (lx ? 2.0 : 0.0) + step(0.0, normal.x + normal.z), step(18.0, ma) * step(es.y - vA.z, 8.9));
     vTg = mat3(modelViewMatrix) * (mat3(instanceMatrix) * tg / vec3(1.0)); vUp = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0); }
 #endif`);
-      sh.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray uA, uN; uniform sampler2D uD; uniform float uNoc, uMoj; varying vec2 vF; varying vec3 vA; varying vec3 vTg; varying vec3 vUp; flat varying vec4 vS; flat varying float vTe;
+      sh.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray uA, uN; uniform sampler2D uD; uniform float uNoc, uMoj; uniform vec2 uReg; varying vec2 vF; varying vec3 vA; varying vec3 vTg; varying vec3 vUp; flat varying vec4 vS; flat varying float vTe;
 vec3 gNo, gEm; float gRu, gMe;
 float hs(vec2 p) { return fract(sin(dot(p + vS.xy * 91.7, vec2(127.1, 311.7))) * 43758.5453); }
 float caja(vec2 p, vec2 a, vec2 b, vec2 w) { vec2 q = smoothstep(a - w, a + w, p) * (1.0 - smoothstep(b - w, b + w, p)); return q.x * q.y; } // rectángulo con borde suave
@@ -149,7 +150,7 @@ float caja(vec2 p, vec2 a, vec2 b, vec2 w) { vec2 q = smoothstep(a - w, a + w, p
   if (vTe > 0.5) diffuseColor.rgb = vec3(0.13, 0.13, 0.135) * (0.7 + 0.6 * mancha.g);
   else {
     float alto = vA.y - vA.z, y = vF.y - vA.z, galpon = vS.w, torre = step(8.9, alto), r1 = vS.x, r2 = vS.y, r3 = fract(r1 * 17.3 + r2 * 5.1), r4 = fract(r1 * 31.7 + r2 * 9.7);
-    float capa = galpon > 0.5 ? (r1 < 0.75 ? 1.0 : 2.0) : torre > 0.5 ? (r1 < 0.6 ? 2.0 : r1 < 0.85 ? 3.0 : 1.0) : (r1 < 0.42 ? 0.0 : r1 < 0.74 ? 1.0 : r1 < 0.92 ? 2.0 : 3.0);
+    float capa = galpon > 0.5 ? (r1 < 0.75 ? 1.0 : 2.0) : torre > 0.5 ? (r1 < 0.92 - uReg.y ? 2.0 : r1 < 0.92 ? 3.0 : 1.0) : 0.0, muroV = torre * step(26.0, alto) * step(fract(r1 * 7.7 + r2 * 3.3), uReg.x); if (muroV > 0.5) capa = 2.0; else capa = galpon + torre > 0.5 ? capa : (r1 < 0.42 ? 0.0 : r1 < 0.74 ? 1.0 : r1 < 0.92 ? 2.0 : 3.0);
     vec2 uv = vF / (capa == 1.0 ? 1.9 : capa == 3.0 ? 2.4 : 2.6) + vS.xy; vec3 t = texture(uA, vec3(uv, capa)).rgb * 4.0, base = diffuseColor.rgb;
     if (capa == 3.0) base = mix(base, vec3(0.27, 0.12, 0.08), 0.8);
     vec3 c = base * mix(vec3(1.0), t, capa == 2.0 ? 0.28 : capa == 3.0 ? 0.55 : 0.85); gNo = texture(uN, vec3(uv, capa)).rgb * 2.0 - 1.0; gRu = capa == 1.0 ? 0.5 : 0.88; gMe = capa == 1.0 ? 0.15 : 0.0;
@@ -162,7 +163,7 @@ float caja(vec2 p, vec2 a, vec2 b, vec2 w) { vec2 q = smoothstep(a - w, a + w, p
     vec2 id = vec2(floor((vF.x + vA.x * 0.5) / cw), floor(y / fh)), p = vec2(vF.x + vA.x * 0.5 - (id.x + 0.5) * cw, y - id.y * fh); vec2 idf = id + vS.z * vec2(37.0, 0.0);
     float col0 = floor(cols * (0.25 + 0.5 * r4)), frente = floor(r2 * 3.99), esP = step(abs(id.x - col0), 0.1) * step(abs(vS.z - frente), 0.1);
     vec3 vd = normalize(-vViewPosition), tg = normalize(vTg), up = normalize(vUp); float dz = max(0.3, abs(dot(vd, normalize(vNormal)))); vec2 par = vec2(dot(vd, tg), dot(vd, up)) / dz; // hacia dónde se corre lo que está más adentro
-    float local_ = torre * step(id.y, 0.5) * step(r4, 0.55), an = min(cw * 0.36, local_ > 0.5 ? 1.5 : galpon > 0.5 ? 0.95 : 0.42 + 0.42 * r3), y0 = local_ > 0.5 ? 0.45 : galpon > 0.5 ? fh * 0.6 : 0.95, y1 = min(fh - 0.35, local_ > 0.5 ? 2.55 : galpon > 0.5 ? fh * 0.6 + 0.8 : 1.95 + 0.35 * r4);
+    float local_ = torre * step(id.y, 0.5) * step(r4, 0.55), an = muroV > 0.5 ? cw * 0.47 : min(cw * 0.36, local_ > 0.5 ? 1.5 : galpon > 0.5 ? 0.95 : 0.42 + 0.42 * r3), y0 = muroV > 0.5 ? 0.28 : local_ > 0.5 ? 0.45 : galpon > 0.5 ? fh * 0.6 : 0.95, y1 = muroV > 0.5 ? fh - 0.22 : min(fh - 0.35, local_ > 0.5 ? 2.55 : galpon > 0.5 ? fh * 0.6 + 0.8 : 1.95 + 0.35 * r4);
     float hay = step(-0.1, id.y) * step(galpon > 0.5 ? 0.45 : torre > 0.5 ? 0.04 : 0.2, hs(idf)); float pu = esP * step(id.y, 0.5);
     if (pu > 0.5) {
       float mw = galpon > 0.5 ? min(1.7, cw * 0.42) : 0.47, mh = galpon > 0.5 ? min(3.1, alto * 0.75) : 2.08; float m1 = caja(p, vec2(-mw - 0.1, -4.0), vec2(mw + 0.1, mh + 0.1), w), m2 = caja(p, vec2(-mw, -4.0), vec2(mw, mh), w);

@@ -37,7 +37,7 @@ export class Sonido {
     if (e.quieto) { for (const c of [this.rueda, this.piedra, this.viento, this.lluvia, this.techo, this.otro]) a(c.g, 0); a(M.g.gain, 0); return; }
     const MAR = [0, 22, 42, 66, 95, 400]; let g = 1; while (kmh > MAR[g]) g++; const x = lim((kmh - MAR[g - 1] * 0.55) / ((g === 5 ? 150 : MAR[g]) - MAR[g - 1] * 0.55), 0, 1), rpm = (e.van ? 700 : 820) + x * (e.van ? 2100 : 2900) + e.acel * 260;
     M.rpm += (rpm - M.rpm) * Math.min(1, dt * 9); for (const [f, q] of M.o) a(f, M.rpm / 30 * q, 0.03);
-    a(M.fl.frequency, 170 + M.rpm * 0.16 + e.acel * 520); a(M.g.gain, (0.055 + 0.03 * x + 0.075 * e.acel) * (e.van ? 1.15 : 1));
+    a(M.fl.frequency, Math.max(60, 170 + M.rpm * 0.16 + e.acel * 520)); a(M.g.gain, (0.055 + 0.03 * x + 0.075 * e.acel) * (e.van ? 1.15 : 1));
     a(this.rueda.g, 0.17 * va * (e.campo ? 0.5 : 1) * (1 + 0.5 * e.lluvia)); a(this.rueda.fl, 260 + 520 * va + 700 * e.lluvia);
     a(this.piedra.g, (e.ripio ? 0.2 : e.campo ? 0.12 : 0) * Math.min(1, kmh / 60) * (1 - 0.7 * e.nieve));
     const raf = 0.65 + 0.35 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1); a(this.viento.g, 0.012 + 0.1 * va * va + 0.2 * e.viento * raf, 0.3); a(this.viento.fl, 300 + 380 * va + 260 * e.viento * raf, 0.3);
