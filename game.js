@@ -878,7 +878,8 @@ function sembrar(i, j, q, o) {
     const h = terrainH(x, z, 8), claro = TI.zc ? 1 : smooth(-0.25, 0.25, n3(NPx / 340, NPy / 340, NPz / 340)); // claros en el bosque
     if (hash(i, j, q.semilla + k + 5000) >= TB[8] * claro * (TI.zc ? 1 : urb) || h < TI.water + 0.8 || TI.snow > -0.4 || TI.d < TI.hw + 6.5 || TI.zc && WK === 1 && ZONA.d.ocup.has(ocupKey(lon0 + x / kx, lat0 - z / MLATK))) continue;
     const t = hash(i, j, q.semilla + k + 7000), con = hash(i, j, q.semilla + k + 9000) < TB[9] ? 1 : 0, n = o + k * 4;
-    A[n] = x; A[n + 1] = h - 0.15; A[n + 2] = z; A[n + 3] = (con ? 12 : 9) * (0.6 + 0.75 * t); B_[n] = t * 60; B_[n + 1] = con; B_[n + 2] = 0.8 + 0.45 * hash(i, j, q.semilla + k + 11000);
+    const alto = (con ? 12 : 9) * (0.6 + 0.75 * t); if (Math.hypot(terrainH(x + 5, z, 8) - h, terrainH(x, z + 5, 8) - h) > 4.6) continue; // en paredes de roca no crece nada
+    A[n] = x; A[n + 1] = h - (con ? 0.02 : 0.12) * alto - 0.1; A[n + 2] = z; A[n + 3] = alto; /* el tronco pelado queda más corto */ B_[n] = t * 60; B_[n + 1] = con; B_[n + 2] = 0.8 + 0.45 * hash(i, j, q.semilla + k + 11000);
   }
 }
 const bosque = new REAL.Bosque(scene, isMobile ? [[60, 8, 14, 1], [220, 10, 60, 40000]] : [[60, 14, 24, 1], [200, 24, 90, 40000]], sembrar);

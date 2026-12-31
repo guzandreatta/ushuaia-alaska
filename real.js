@@ -172,10 +172,9 @@ function follaje(extraV = s => s, luz = 1.0) { // luz con normales de copa (no d
 }
 export const CERCA = 85; // hasta acá, malla completa; más lejos, láminas cruzadas
 const centro = { value: new THREE.Vector2(1e9, 1e9) };
-function laminas() { // dos láminas cruzadas de 1x1; la especie corre la textura
-  const P = [], N = [], U = [], I = [];
-  [0, Math.PI / 2].forEach((a, i) => { const c = Math.cos(a), s = Math.sin(a), b = i * 4; for (const [x, y] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { P.push(x * c, y, x * s); const n = new THREE.Vector3(x * c * 1.3 - s * 0.35, 0.35 + y * 0.6, x * s * 1.3 + c * 0.35).normalize(); N.push(n.x, n.y, n.z); U.push((i ? 0.5 - x : 0.5 + x) * 0.244 + 0.003, (1 - y) * 0.498); } I.push(b, b + 1, b + 2, b, b + 2, b + 3); });
-  return [P, N, U, I];
+function laminas() { // una lámina de 1x1 que gira hacia la cámara
+  const P = [], N = [], U = []; for (const [x, y] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { P.push(x, y, 0); N.push(0, 1, 0); U.push(x + 0.5, y); }
+  return [P, N, U, [0, 1, 2, 0, 2, 3]];
 }
 /* anillo de celdas alrededor del jugador: cada celda se siembra una sola vez y se recicla al alejarse */
 export class Bosque {
@@ -183,10 +182,18 @@ export class Bosque {
     this.sembrar = sembrar; this.anillos = anillos.map(([celda, n, por, semilla]) => {
       const cap = n * n * por, [P, N, U, I] = laminas(), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
       const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); g.setAttribute('iP', a); g.setAttribute('iQ', b); g.instanceCount = cap; // iP: x, y, z, alto; iQ: giro, especie, tono, -
-      const mat = follaje(s => 'attribute vec4 iP; attribute vec4 iQ; uniform vec2 uC; varying float vT;\n' + s.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.x += iQ.y * 0.5; vT = iQ.z;')
-        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n float cR = cos(iQ.x), sR = sin(iQ.x); objectNormal.xz = mat2(cR, sR, -sR, cR) * objectNormal.xz;')
-        .replace('#include <begin_vertex>', `float hA = iP.w * step(${CERCA}.0, distance(iP.xz, uC)); vec3 transformed = position * hA; transformed.xz = mat2(cR, sR, -sR, cR) * transformed.xz; transformed += iP.xyz;`), 0.66);
-      const cmp = mat.onBeforeCompile; mat.onBeforeCompile = sh => { cmp(sh); sh.uniforms.uC = centro; sh.fragmentShader = 'varying float vT;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vT;'); };
+      const mat = follaje(s => 'attribute vec4 iP; attribute vec4 iQ; uniform vec2 uC; varying vec4 vT; varying vec2 vL;\n' + s
+        .replace('#include <uv_vertex>', `#include <uv_vertex>
+  float az = fract(iQ.x * 7.31), ux = fract(iQ.x * 3.17) < 0.5 ? uv.x : 1.0 - uv.x; // espejo y, en el abeto, dos fotos distintas
+  vMapUv = vec2(ux * 0.244 + 0.003 + iQ.y * 0.5 + (iQ.y > 0.5 && az < 0.5 ? 0.25 : 0.0), (1.0 - uv.y) * 0.498); vT = vec4(iQ.z, az, fract(iQ.x * 11.7), iQ.y); vL = position.xy;`)
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+  vec2 aC = normalize(cameraPosition.xz - iP.xz + 0.001); vec3 der = vec3(aC.y, 0.0, -aC.x); objectNormal = normalize(der * position.x * 1.7 + vec3(0.0, position.y * 0.9 - 0.25, 0.0) + vec3(aC.x, 0.0, aC.y) * 0.55);`)
+        .replace('#include <begin_vertex>', `float hA = iP.w * step(${CERCA}.0, distance(iP.xz, uC)); vec3 transformed = iP.xyz + (der * position.x * (0.9 + 0.4 * fract(iQ.x * 5.3)) + vec3(0.0, position.y, 0.0)) * hA;`), 0.66);
+      const cmp = mat.onBeforeCompile; mat.onBeforeCompile = sh => { cmp(sh); sh.uniforms.uC = centro; sh.fragmentShader = 'varying vec4 vT; varying vec2 vL;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { vec2 q = vL * vec2(5.0, 6.0) + vT.yz * 40.0; float gr = 0.5 + 0.25 * sin(q.x + 1.7 * sin(q.y * 0.8)) + 0.25 * sin(q.y * 1.3 + 1.3 * sin(q.x * 1.4)); // masas de hojas: huecos en sombra
+    float bo = 0.008 + 1.5 * fwidth(vL.y); diffuseColor.a *= step(vL.y, 1.0 - bo) * step(bo, vL.y); // el borde de la foto vecina no se filtra
+    float copa = smoothstep(0.12, 0.95, vL.y); diffuseColor.rgb *= vT.x * mix(mix(0.34, 0.7, vT.w), 1.0, copa) * mix(0.62, 1.12, gr) * mix(1.0, 1.45, vT.w);
+    diffuseColor.rgb *= mix(vec3(0.86, 0.95, 0.9), vec3(1.14, 1.02, 0.72), vT.z * (1.0 - vT.w)); }`); };
       const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 2; scene.add(mesh);
       return { celda, n, por, semilla, a, b, mesh, I: new Int32Array(n * n).fill(1 << 30), J: new Int32Array(n * n).fill(1 << 30) };
     });
