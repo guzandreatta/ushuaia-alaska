@@ -204,7 +204,7 @@ export class Bosque {
 #ifdef USE_INSTANCING
   float gp = instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.11, gw = position.y * 0.0065; transformed.x += (sin(uTime * 1.1 + gp) + 0.4 * sin(uTime * 2.7 + gp + position.z)) * gw; transformed.z += cos(uTime * 0.9 + gp + position.x * 0.5) * gw;
 #endif`)), 420);
-      m.count = 0; m.frustumCulled = false; m.castShadow = true; m.renderOrder = 2; scene.add(m); this.cerca[i] = m; this.mallas.push(m); this.sucio = true; m.setColorAt(0, new THREE.Color(1, 1, 1));
+      m.material.vertexColors = !!geo.attributes.color; m.count = 0; m.frustumCulled = false; m.castShadow = true; m.renderOrder = 2; scene.add(m); this.cerca[i] = m; // color por vértice: sombra dentro de la copa this.mallas.push(m); this.sucio = true; m.setColorAt(0, new THREE.Color(1, 1, 1));
     }, undefined, e => console.warn('Sin árbol cercano', nom, e));
   }
   troncos(x, z, fn) { // llama fn(x, z, radio) por cada árbol de las celdas vecinas

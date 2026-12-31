@@ -443,7 +443,7 @@ const ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight, 16);
 ssaoPass.kernelRadius = 1.4; ssaoPass.minDistance = 0.0006; ssaoPass.maxDistance = 0.012;
 { // los planos con transparencia no deben entrar en el pase de normales del SSAO
   const orig = ssaoPass.renderOverride.bind(ssaoPass);
-  ssaoPass.renderOverride = (...a) => { const oc = [grassMesh, flowerMesh, piedras, cables, water, inst.shrub.mesh, ...bosque.mallas]; for (const m of oc) m.visible = false; orig(...a); for (const m of oc) m.visible = true; };
+  ssaoPass.renderOverride = (...a) => { const oc = [grassMesh, flowerMesh, lupinos, piedras, cables, water, inst.shrub.mesh, ...bosque.mallas]; for (const m of oc) m.visible = false; orig(...a); for (const m of oc) m.visible = true; };
 }
 { const f = ssaoPass.setSize.bind(ssaoPass); ssaoPass.setSize = (w, h) => f(Math.ceil(w / 2), Math.ceil(h / 2)); } // a media resolución: casi igual a la vista y mucho más barato
 composer.addPass(ssaoPass);
@@ -818,22 +818,39 @@ function tuftGeo() {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g;
 }
-function flowerGeo() {
-  const P = [], C = [], N = [], s = 0.065, y = 0.42;
-  const quad = (a, b, c, d, k) => { for (const q of [a, b, c, a, c, d]) { P.push(...q); C.push(k, k, k); N.push(0, 1, 0); } };
-  quad([-s, y, -s], [s, y, -s], [s, y + 0.05, s], [-s, y + 0.05, s], 1); quad([-s, y - s, 0], [s, y - s, 0], [s, y + s, 0], [-s, y + s, 0], 1);
-  quad([-0.012, 0, 0], [0.012, 0, 0], [0.012, y, 0], [-0.012, y, 0], 0.25);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g;
+/* flores: el pétalo toma el color de cada planta (tinte 1); tallo, hojas y centro tienen color propio */
+function florGeo(armar) {
+  const P = [], C = [], N = [], T = [], tri = (a, b, c, col, t) => { for (const q of [a, b, c]) { P.push(...q); C.push(...col); N.push(0, 1, 0); T.push(t); } };
+  armar(tri, (a, b, w, col) => { for (const [x, z] of [[w, 0], [0, w]]) { tri([a[0] - x, a[1], a[2] - z], [a[0] + x, a[1], a[2] + z], [b[0] + x, b[1], b[2] + z], col, 0); tri([a[0] - x, a[1], a[2] - z], [b[0] + x, b[1], b[2] + z], [b[0] - x, b[1], b[2] - z], col, 0); } });
+  const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['color', C, 3], ['normal', N, 3], ['aT', T, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); return g;
 }
+const VTALLO = [0.09, 0.16, 0.045], VHOJA = [0.075, 0.15, 0.05];
+const margaritaGeo = () => florGeo((tri, tallo) => { // mata de margaritas
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.4, r = 0.05 + 0.12 * hash(i, 1, 41), h = 0.17 + 0.17 * hash(i, 2, 41), x = Math.cos(a) * r, z = Math.sin(a) * r, R = 0.024 + 0.012 * hash(i, 3, 41), ix = Math.cos(a) * 0.4, iz = Math.sin(a) * 0.4; tallo([x * 0.3, 0, z * 0.3], [x, h, z], 0.0022, VTALLO);
+    const p = (b, q, y) => { const u = Math.cos(b) * q, v = Math.sin(b) * q; return [x + u, h + y - (u * ix + v * iz), z + v]; };
+    for (let k = 0; k < 9; k++) { const b = k / 9 * 6.283 + i, w = 0.3, l = 0.85 + 0.15 * (k % 2); tri(p(b, R * 0.2, 0), p(b - w, R * 0.8, 0.003), p(b, R * l * 1.15, 0.001), [l, l, l], 1); tri(p(b, R * 0.2, 0), p(b, R * l * 1.15, 0.001), p(b + w, R * 0.8, 0.003), [l, l, l], 1); }
+    for (let k = 0; k < 5; k++) tri(p(0, 0, 0.008), p((k + 1) * 1.2566, R * 0.36, 0.004), p(k * 1.2566, R * 0.36, 0.004), [0.75, 0.42, 0.03], 0);
+  }
+  for (let i = 0; i < 12; i++) { const a = i * 2.1, l = 0.09 + 0.07 * hash(i, 4, 41), c = Math.cos(a), d = Math.sin(a); tri([c * 0.02 - d * 0.012, 0.01, d * 0.02 + c * 0.012], [c * 0.02 + d * 0.012, 0.01, d * 0.02 - c * 0.012], [c * l, 0.05 + 0.07 * hash(i, 5, 41), d * l], VHOJA, 0); }
+});
+const lupinoGeo = () => florGeo((tri, tallo) => { // lupino: espigas de flores apretadas y hojas en abanico
+  for (let s = 0; s < 3; s++) {
+    const a = s * 2.1, x = Math.cos(a) * 0.1, z = Math.sin(a) * 0.1, H = [0.78, 0.62, 0.5][s], h0 = H * 0.48, n = 13; tallo([x * 0.3, 0, z * 0.3], [x, H, z], 0.005, VTALLO);
+    for (let k = 0; k < n; k++) { const f = k / (n - 1), y = lerp(h0, H, f), r = 0.05 * (1 - f * 0.82), l = 0.7 + 0.45 * f; for (let q = 0; q < 6; q++) { const b = q * 1.047 + k * 0.6, c = Math.cos(b), d = Math.sin(b), w = 0.42 * r, u = 0.021 * (1 - 0.5 * f), A = [x + c * r * 0.25, y, z + d * r * 0.25], Z = [x + c * r, y + u * 1.4, z + d * r], m = [x + c * r * 0.8 - d * w, y + u * 0.1, z + d * r * 0.8 + c * w], o = [x + c * r * 0.8 + d * w, y + u * 0.1, z + d * r * 0.8 - c * w], kk = l * (q % 2 ? 1 : 0.78); tri(A, m, Z, [kk, kk, kk], 1); tri(A, Z, o, [kk * 1.2, kk * 1.2, kk * 1.2], 1); } }
+  }
+  for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 0.13 + 0.1 * hash(i, 6, 41), h = 0.14 + 0.2 * hash(i, 7, 41), x = Math.cos(a) * r, z = Math.sin(a) * r; tallo([0, 0, 0], [x, h, z], 0.003, VTALLO); for (let k = 0; k < 7; k++) { const b = k * 0.898, c = Math.cos(b), d = Math.sin(b), l = 0.085; tri([x, h, z], [x + c * l * 0.7 - d * 0.013, h + 0.022, z + d * l * 0.7 + c * 0.013], [x + c * l, h + 0.012, z + d * l], VHOJA, 0); tri([x, h, z], [x + c * l, h + 0.012, z + d * l], [x + c * l * 0.7 + d * 0.013, h + 0.022, z + d * l * 0.7 - c * 0.013], VHOJA, 0); } }
+});
+function florMat(amp) { const m = windMat(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8, metalness: 0 }), amp), v = m.onBeforeCompile; m.onBeforeCompile = sh => { v(sh); sh.vertexShader = 'attribute float aT;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = mix(color.rgb, vColor.rgb, aT);'); }; m.customProgramCacheKey = () => 'flor' + amp; return m; }
 const grassMesh = new THREE.InstancedMesh(tuftGeo(), windMat(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1, metalness: 0 }), 0.16), GRK * GRK * GRPER);
-const flowerMesh = new THREE.InstancedMesh(flowerGeo(), windMat(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9, metalness: 0 }), 0.1), GRK * GRK * FLPER);
+const flowerMesh = new THREE.InstancedMesh(margaritaGeo(), florMat(0.1), GRK * GRK * FLPER), lupinos = new THREE.InstancedMesh(lupinoGeo(), florMat(0.09), GRK * GRK * FLPER);
 /* piedras sueltas: muchas en la banquina, pocas en el campo */
 const PIPER = isMobile ? 10 : 30, piedras = new THREE.InstancedMesh(new Ico(1, 0).scale(1, 0.62, 0.85), windMat(new THREE.MeshStandardMaterial({ roughness: 0.95 }), 0), GRK * GRK * PIPER); piedras.instanceMatrix.array.fill(0);
-for (const m of [grassMesh, flowerMesh, piedras]) { m.frustumCulled = false; m.renderOrder = 2; m.receiveShadow = true; scene.add(m); }
+for (const m of [grassMesh, flowerMesh, lupinos, piedras]) { m.frustumCulled = false; m.renderOrder = 2; m.receiveShadow = true; scene.add(m); }
 const grI = new Int32Array(GRK * GRK).fill(1 << 30), grJ = new Int32Array(GRK * GRK).fill(1 << 30), GCOLR = new THREE.Color(), M4g = new THREE.Matrix4(), Qg = new THREE.Quaternion(), Vg = new THREE.Vector3(), Sg = new THREE.Vector3(), UPg = new THREE.Vector3(0, 1, 0);
-const FLC = [0xffffff, 0xffe066, 0xff8fb3, 0xb68cff, 0xfff3b0, 0xff7043].map(c => new THREE.Color(c));
-function grassReset() { grI.fill(1 << 30); grassMesh.instanceMatrix.array.fill(0); flowerMesh.instanceMatrix.array.fill(0); piedras.instanceMatrix.array.fill(0); piedras.instanceMatrix.needsUpdate = grassMesh.instanceMatrix.needsUpdate = flowerMesh.instanceMatrix.needsUpdate = true; }
-grassMesh.instanceMatrix.array.fill(0); flowerMesh.instanceMatrix.array.fill(0);
+const FLC = [0xf4f2ea, 0xf4f2ea, 0xe9e4d2, 0xf0c022].map(c => new THREE.Color(c)), LUC = [0x5a3fa8, 0x6d4bb8, 0x7a4fb0, 0xc06a9c, 0xa58fd0].map(c => new THREE.Color(c));
+function grassReset() { grI.fill(1 << 30); grassMesh.instanceMatrix.array.fill(0); lupinos.instanceMatrix.array.fill(0); lupinos.instanceMatrix.needsUpdate = true; flowerMesh.instanceMatrix.array.fill(0); piedras.instanceMatrix.array.fill(0); piedras.instanceMatrix.needsUpdate = grassMesh.instanceMatrix.needsUpdate = flowerMesh.instanceMatrix.needsUpdate = true; }
+grassMesh.instanceMatrix.array.fill(0); flowerMesh.instanceMatrix.array.fill(0); lupinos.instanceMatrix.array.fill(0);
 function grassCell(i, j, slot) {
   const snow = snowLine();
   for (let k = 0; k < GRPER; k++) {
@@ -850,11 +867,14 @@ function grassCell(i, j, slot) {
     const t = hash(i, j, k + 4700), s = f < 1.2 ? 0.02 + 0.045 * t * t : 0.03 + 0.15 * t * t * t; Qg.setFromAxisAngle(UPg, t * 40); M4g.compose(Vg.set(x, h + s * 0.15, z), Qg, Sg.set(s, s, s * (0.7 + 0.5 * q))); piedras.setMatrixAt(idx, M4g);
     const l = 0.17 + 0.2 * hash(i, j, k + 4900); piedras.setColorAt(idx, GCOLR.setRGB(l * 1.06, l, l * 0.9));
   }
+  // flores en manchones: los lupinos crecen juntos y solo en climas fríos
+  const lup = Math.abs(lat0) > 38 && hash(i, j, 2300) < 0.24, mancha = smooth(0.35, 0.75, 0.5 + 0.3 * Math.sin(i * 0.9 + j * 0.37) + 0.3 * Math.sin(j * 1.1 - i * 0.5)), mx = hash(i, j, 2301), mz = hash(i, j, 2302);
   for (let k = 0; k < FLPER; k++) {
-    const x = (i + hash(i, j, k * 2 + 2001)) * GRC, z = (j + hash(i, j, k * 2 + 2002)) * GRC, idx = slot * FLPER + k, h = terrainH(x, z, 8);
-    if (hash(i, j, k + 2500) >= TB[4] || TI.d < TI.hw + 2 || h < TI.water + 0.3 || TI.snow > 0) { M4g.makeScale(0, 0, 0); flowerMesh.setMatrixAt(idx, M4g); continue; }
-    const s = 0.8 + hash(i, j, k + 2700) * 0.7; Qg.setFromAxisAngle(UPg, hash(i, j, k + 2900) * 6.283); M4g.compose(Vg.set(x, h, z), Qg, Sg.set(s, s, s)); flowerMesh.setMatrixAt(idx, M4g);
-    flowerMesh.setColorAt(idx, FLC[Math.floor(hash(i, j, k + 3100) * FLC.length)]);
+    const u = hash(i, j, k * 2 + 2001), w = hash(i, j, k * 2 + 2002), x = (i + (lup ? clamp(mx + (u - 0.5) * 0.45, 0, 1) : u)) * GRC, z = (j + (lup ? clamp(mz + (w - 0.5) * 0.45, 0, 1) : w)) * GRC, idx = slot * FLPER + k, h = terrainH(x, z, 8);
+    M4g.makeScale(0, 0, 0); flowerMesh.setMatrixAt(idx, M4g); lupinos.setMatrixAt(idx, M4g);
+    if (hash(i, j, k + 2500) >= TB[4] * (lup ? 2.5 : 0.4 + 1.6 * mancha) || TI.d < TI.hw + (lup ? 3.2 : 2) || h < TI.water + 0.3 || TI.snow > 0) continue;
+    const m = lup ? lupinos : flowerMesh, s = 0.75 + hash(i, j, k + 2700) * 0.6, t = hash(i, j, k + 3100); Qg.setFromAxisAngle(UPg, hash(i, j, k + 2900) * 6.283); M4g.compose(Vg.set(x, h - 0.02, z), Qg, Sg.set(s, s, s)); m.setMatrixAt(idx, M4g);
+    const pal = lup ? LUC : FLC; m.setColorAt(idx, pal[Math.floor(t * pal.length)]);
   }
 }
 function updateGrass(dt) {
@@ -867,7 +887,7 @@ function updateGrass(dt) {
     if (grI[slot] === i && grJ[slot] === j) continue;
     grI[slot] = i; grJ[slot] = j; grassCell(i, j, slot); changed = true; if (--budget <= 0) break;
   }
-  if (changed) { piedras.instanceMatrix.needsUpdate = true; if (piedras.instanceColor) piedras.instanceColor.needsUpdate = true; grassMesh.instanceMatrix.needsUpdate = true; flowerMesh.instanceMatrix.needsUpdate = true; if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true; if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true; }
+  if (changed) { lupinos.instanceMatrix.needsUpdate = piedras.instanceMatrix.needsUpdate = true; if (lupinos.instanceColor) lupinos.instanceColor.needsUpdate = true; if (piedras.instanceColor) piedras.instanceColor.needsUpdate = true; grassMesh.instanceMatrix.needsUpdate = true; flowerMesh.instanceMatrix.needsUpdate = true; if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true; if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true; }
 }
 /* bosque: árboles escaneados sembrados por celdas, según la densidad del bioma o el suelo real */
 function sembrar(i, j, q, o) {
