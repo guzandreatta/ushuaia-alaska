@@ -848,35 +848,42 @@ function florMat(amp) { const m = windMat(new THREE.MeshStandardMaterial({ verte
 const grassMesh = new THREE.InstancedMesh(tuftGeo(), windMat(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1, metalness: 0 }), 0.16), GRK * GRK * GRPER);
 const flowerMesh = new THREE.InstancedMesh(margaritaGeo(), florMat(0.1), GRK * GRK * FLPER), lupinos = new THREE.InstancedMesh(lupinoGeo(), florMat(0.09), GRK * GRK * FLPER);
 /* piedras sueltas: muchas en la banquina, pocas en el campo */
-const PIPER = isMobile ? 10 : 30, piedras = new THREE.InstancedMesh(new Ico(1, 0).scale(1, 0.62, 0.85), windMat(new THREE.MeshStandardMaterial({ roughness: 0.95 }), 0), GRK * GRK * PIPER); piedras.instanceMatrix.array.fill(0);
+const PIPER = isMobile ? 10 : 30, piedras = new THREE.InstancedMesh(new Ico(1, 0).scale(1, 0.62, 0.85), windMat(new THREE.MeshStandardMaterial({ roughness: 0.95 }), 0), GRK * GRK * PIPER);
 for (const m of [grassMesh, flowerMesh, lupinos, piedras]) { m.frustumCulled = false; m.renderOrder = 2; m.receiveShadow = true; scene.add(m); }
+/* cada planta tiene su lugar fijo por celda en una malla que no se dibuja; a la visible pasan solo las que existen, así la placa no procesa lugares vacíos */
+const guardar = m => { const q = new THREE.InstancedMesh(m.geometry, m.material, m.instanceMatrix.count); for (const w of [q, m]) { w.setColorAt(0, new THREE.Color(1, 1, 1)); w.instanceMatrix.array.fill(0); } m.count = 0; return q; };
+const pastoQ = guardar(grassMesh), floresQ = guardar(flowerMesh), lupinosQ = guardar(lupinos), piedrasQ = guardar(piedras), PLANTAS = [[pastoQ, grassMesh], [floresQ, flowerMesh], [lupinosQ, lupinos], [piedrasQ, piedras]];
+function compactar(q, m) {
+  const A = q.instanceMatrix.array, C = q.instanceColor.array, B = m.instanceMatrix.array, D = m.instanceColor.array; let n = 0;
+  for (let i = 0, t = q.instanceMatrix.count; i < t; i++) { const o = i * 16; if (A[o + 5] === 0) continue; const p = n * 16; for (let k = 0; k < 16; k++) B[p + k] = A[o + k]; D[n * 3] = C[i * 3]; D[n * 3 + 1] = C[i * 3 + 1]; D[n * 3 + 2] = C[i * 3 + 2]; n++; }
+  m.count = n; for (const [a, w] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * w); a.needsUpdate = true; }
+}
 const grI = new Int32Array(GRK * GRK).fill(1 << 30), grJ = new Int32Array(GRK * GRK).fill(1 << 30), GCOLR = new THREE.Color(), M4g = new THREE.Matrix4(), Qg = new THREE.Quaternion(), Vg = new THREE.Vector3(), Sg = new THREE.Vector3(), UPg = new THREE.Vector3(0, 1, 0);
 const FLC = [0xf4f2ea, 0xf4f2ea, 0xe9e4d2, 0xf0c022].map(c => new THREE.Color(c)), LUC = [0x5a3fa8, 0x6d4bb8, 0x7a4fb0, 0xc06a9c, 0xa58fd0].map(c => new THREE.Color(c));
-function grassReset() { grI.fill(1 << 30); grassMesh.instanceMatrix.array.fill(0); lupinos.instanceMatrix.array.fill(0); lupinos.instanceMatrix.needsUpdate = true; flowerMesh.instanceMatrix.array.fill(0); piedras.instanceMatrix.array.fill(0); piedras.instanceMatrix.needsUpdate = grassMesh.instanceMatrix.needsUpdate = flowerMesh.instanceMatrix.needsUpdate = true; }
-grassMesh.instanceMatrix.array.fill(0); flowerMesh.instanceMatrix.array.fill(0); lupinos.instanceMatrix.array.fill(0);
+function grassReset() { grI.fill(1 << 30); for (const [q, m] of PLANTAS) { q.instanceMatrix.array.fill(0); m.count = 0; } }
 function grassCell(i, j, slot) {
   const snow = snowLine();
   for (let k = 0; k < GRPER; k++) {
     const x = (i + hash(i, j, k * 2 + 1)) * GRC, z = (j + hash(i, j, k * 2 + 2)) * GRC, idx = slot * GRPER + k, h = terrainH(x, z, 8);
     let dens = (TB[3] > 0.02 ? 0.3 + 0.7 * TB[3] : 0) * smooth(1.3, 5, TI.d - TI.hw + 2 * (hash(i, j, k + 300) - 0.5)); if (h < TI.water + 0.25 || TI.snow > 0) dens = 0;
-    if (hash(i, j, k + 500) >= dens) { M4g.makeScale(0, 0, 0); grassMesh.setMatrixAt(idx, M4g); continue; }
+    if (hash(i, j, k + 500) >= dens) { M4g.makeScale(0, 0, 0); pastoQ.setMatrixAt(idx, M4g); continue; }
     const s = (0.8 + hash(i, j, k + 900) * 0.8) * (0.7 + 0.9 * smooth(0.35, 0.8, 0.5 + 0.28 * Math.sin(x * 0.31 + 1.7 * Math.sin(z * 0.13)) + 0.28 * Math.sin(z * 0.37 + x * 0.09))); // en manchones
-    Qg.setFromAxisAngle(UPg, hash(i, j, k + 700) * 6.283); M4g.compose(Vg.set(x, h - 0.03, z), Qg, Sg.set(s, s * (0.8 + TB[2] * 0.5), s)); grassMesh.setMatrixAt(idx, M4g);
-    const t = hash(i, j, k + 1100), lum = 1.22 + 0.35 * t; grassMesh.setColorAt(idx, GCOLR.setRGB(lerp(TB[5] * lum, 0.36, t * 0.6), lerp(TB[6] * lum * 1.05, 0.29, t * 0.6), lerp(TB[7] * lum * 0.8, 0.14, t * 0.6)));
+    Qg.setFromAxisAngle(UPg, hash(i, j, k + 700) * 6.283); M4g.compose(Vg.set(x, h - 0.03, z), Qg, Sg.set(s, s * (0.8 + TB[2] * 0.5), s)); pastoQ.setMatrixAt(idx, M4g);
+    const t = hash(i, j, k + 1100), lum = 1.22 + 0.35 * t; pastoQ.setColorAt(idx, GCOLR.setRGB(lerp(TB[5] * lum, 0.36, t * 0.6), lerp(TB[6] * lum * 1.05, 0.29, t * 0.6), lerp(TB[7] * lum * 0.8, 0.14, t * 0.6)));
   }
   for (let k = 0; k < PIPER; k++) {
     const x = (i + hash(i, j, k * 2 + 4001)) * GRC, z = (j + hash(i, j, k * 2 + 4002)) * GRC, idx = slot * PIPER + k, h = groundY(x, z), f = TI.d - TI.hw, q = hash(i, j, k + 4500);
-    if (q > (f < 0.05 ? 0 : f < 3.6 ? 1 - 0.18 * f : 0.05) || TI.snow > 0 || h < TI.water) { M4g.makeScale(0, 0, 0); piedras.setMatrixAt(idx, M4g); continue; }
-    const t = hash(i, j, k + 4700), s = f < 1.2 ? 0.02 + 0.045 * t * t : 0.03 + 0.15 * t * t * t; Qg.setFromAxisAngle(UPg, t * 40); M4g.compose(Vg.set(x, h + s * 0.15, z), Qg, Sg.set(s, s, s * (0.7 + 0.5 * q))); piedras.setMatrixAt(idx, M4g);
-    const l = 0.17 + 0.2 * hash(i, j, k + 4900); piedras.setColorAt(idx, GCOLR.setRGB(l * 1.06, l, l * 0.9));
+    if (q > (f < 0.05 ? 0 : f < 3.6 ? 1 - 0.18 * f : 0.05) || TI.snow > 0 || h < TI.water) { M4g.makeScale(0, 0, 0); piedrasQ.setMatrixAt(idx, M4g); continue; }
+    const t = hash(i, j, k + 4700), s = f < 1.2 ? 0.02 + 0.045 * t * t : 0.03 + 0.15 * t * t * t; Qg.setFromAxisAngle(UPg, t * 40); M4g.compose(Vg.set(x, h + s * 0.15, z), Qg, Sg.set(s, s, s * (0.7 + 0.5 * q))); piedrasQ.setMatrixAt(idx, M4g);
+    const l = 0.17 + 0.2 * hash(i, j, k + 4900); piedrasQ.setColorAt(idx, GCOLR.setRGB(l * 1.06, l, l * 0.9));
   }
-  // flores en manchones: los lupinos crecen juntos y solo en climas fríos
+  // flores en manchones: los lupinosQ crecen juntos y solo en climas fríos
   const lup = Math.abs(lat0) > 38 && hash(i, j, 2300) < 0.24, mancha = smooth(0.35, 0.75, 0.5 + 0.3 * Math.sin(i * 0.9 + j * 0.37) + 0.3 * Math.sin(j * 1.1 - i * 0.5)), mx = hash(i, j, 2301), mz = hash(i, j, 2302);
   for (let k = 0; k < FLPER; k++) {
     const u = hash(i, j, k * 2 + 2001), w = hash(i, j, k * 2 + 2002), x = (i + (lup ? clamp(mx + (u - 0.5) * 0.45, 0, 1) : u)) * GRC, z = (j + (lup ? clamp(mz + (w - 0.5) * 0.45, 0, 1) : w)) * GRC, idx = slot * FLPER + k, h = terrainH(x, z, 8);
-    M4g.makeScale(0, 0, 0); flowerMesh.setMatrixAt(idx, M4g); lupinos.setMatrixAt(idx, M4g);
+    M4g.makeScale(0, 0, 0); floresQ.setMatrixAt(idx, M4g); lupinosQ.setMatrixAt(idx, M4g);
     if (hash(i, j, k + 2500) >= TB[4] * (lup ? 2.5 : 0.4 + 1.6 * mancha) || TI.d < TI.hw + (lup ? 3.2 : 2) || h < TI.water + 0.3 || TI.snow > 0) continue;
-    const m = lup ? lupinos : flowerMesh, s = 0.75 + hash(i, j, k + 2700) * 0.6, t = hash(i, j, k + 3100); Qg.setFromAxisAngle(UPg, hash(i, j, k + 2900) * 6.283); M4g.compose(Vg.set(x, h - 0.02, z), Qg, Sg.set(s, s, s)); m.setMatrixAt(idx, M4g);
+    const m = lup ? lupinosQ : floresQ, s = 0.75 + hash(i, j, k + 2700) * 0.6, t = hash(i, j, k + 3100); Qg.setFromAxisAngle(UPg, hash(i, j, k + 2900) * 6.283); M4g.compose(Vg.set(x, h - 0.02, z), Qg, Sg.set(s, s, s)); m.setMatrixAt(idx, M4g);
     const pal = lup ? LUC : FLC; m.setColorAt(idx, pal[Math.floor(t * pal.length)]);
   }
 }
@@ -890,7 +897,7 @@ function updateGrass(dt) {
     if (grI[slot] === i && grJ[slot] === j) continue;
     grI[slot] = i; grJ[slot] = j; grassCell(i, j, slot); changed = true; if (--budget <= 0) break;
   }
-  if (changed) { lupinos.instanceMatrix.needsUpdate = piedras.instanceMatrix.needsUpdate = true; if (lupinos.instanceColor) lupinos.instanceColor.needsUpdate = true; if (piedras.instanceColor) piedras.instanceColor.needsUpdate = true; grassMesh.instanceMatrix.needsUpdate = true; flowerMesh.instanceMatrix.needsUpdate = true; if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true; if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true; }
+  if (changed) for (const [q, m] of PLANTAS) compactar(q, m);
 }
 /* bosque: árboles escaneados sembrados por celdas, según la densidad del bioma o el suelo real */
 function sembrar(i, j, q, o) {
