@@ -33,8 +33,8 @@ const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString
 /* ---------- constantes de juego ---------- */
 const ENDS = { S: { name: 'Ushuaia', lat: -54.8069, lon: -68.3137 }, N: { name: 'Deadhorse', lat: 70.1954, lon: -148.4893 } };
 const VEH = {
-  auto: { name: 'Jeep', vmax: 160, cons: 7.5, tank: 50, acc: 4.4, ejes: 2.4, lat: 8, campo: 75, camp: 0.7, tire: 1, rad: 2.3 },
-  camper: { name: 'Van', vmax: 120, cons: 12, tank: 80, acc: 3, ejes: 2.9, lat: 6.6, campo: 45, camp: 1, tire: 1, rad: 2.6, shower: true }
+  auto: { name: 'Jeep', vmax: 160, cons: 7.5, tank: 50, acc: 4.4, ejes: 2.8, lat: 8, campo: 75, camp: 0.7, tire: 1, rad: 2.4, cir: [1.4, -1.4] },
+  camper: { name: 'Motorhome', vmax: 120, cons: 12, tank: 80, acc: 2.5, ejes: 4, lat: 6, campo: 40, camp: 1, tire: 1, rad: 4, cir: [2.9, 1, -1, -2.9], shower: true }
 };
 const INCOME = 90, START_MONEY = 600;
 const PRICE = { 'Estados Unidos': 1.8, 'Canadá': 1.7, 'Chile': 1.1, 'Argentina': 0.9, 'Uruguay': 1.2, 'Brasil': 1, 'Bolivia': 0.6, 'Perú': 0.7, 'Ecuador': 0.7, 'Colombia': 0.7, 'Panamá': 1, 'Costa Rica': 1.1, 'Nicaragua': 0.6, 'Honduras': 0.6, 'El Salvador': 0.7, 'Guatemala': 0.7, 'México': 0.8, 'Belice': 0.9, 'Venezuela': 0.6, 'Paraguay': 0.7, 'Guyana': 0.8 };
@@ -195,7 +195,7 @@ const hemi = new THREE.HemisphereLight(0xffffff, 0x556644, 1.2); scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true;
 sun.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 420 });
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12; // más alto despega la sombra de las ruedas
 scene.add(sun); scene.add(sun.target);
 
 /* carga de assets con respaldo: si el archivo no existe, queda el color base */
@@ -398,21 +398,43 @@ function cloneModel(type, color) { // comparte geometrías; el material "Paint" 
   m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.material.name === 'Paint') { if (!gltfPaint[color]) { const c = gltfPaint[color] = o.material.clone(); c.userData = {}; REAL.ensuciar(c); c.color.setHex(color); } o.material = gltfPaint[color]; } });
   return m;
 }
+/* sombra de contacto: mancha suave debajo del vehículo, para que se vea apoyado también con el cielo nublado */
+const contactoMat = (() => {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'), im = x.createImageData(64, 128);
+  for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const u = Math.abs(i - 31.5) / 32, w = Math.abs(j - 63.5) / 64, a = clamp((1 - u) / 0.42, 0, 1), b = clamp((1 - w) / 0.2, 0, 1); im.data[(j * 64 + i) * 4 + 3] = 255 * a * a * (3 - 2 * a) * b * b * (3 - 2 * b); }
+  x.putImageData(im, 0, 0);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+})(), contactoGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function contacto(m, ancho, largo, z) { const o = new THREE.Mesh(contactoGeo, contactoMat); o.scale.set(ancho, 1, largo); o.position.set(0, 0.06, z || 0); o.renderOrder = 6; m.add(o); return m; }
+const ARCH = { auto: 'defender', camper: 'motorhome' }; // archivo .glb del vehículo del jugador
 function tryModel(type, group) { // vehículo del jugador: reemplaza las piezas por código cuando el modelo está listo
-  loadModel(type).then(src => {
+  loadModel(ARCH[type]).then(src => {
     if (!src || car !== group) return;
     group.clear(); const m = modeloJugador(type); group.add(m, headlight, headlight.target);
-    const ruedas = ['FL', 'FR', 'RL', 'RR'].map(k => m.getObjectByName('Wheel_' + k)).filter(Boolean); group.userData.partes = { ruedas, caja: ['Body', 'Luggage', 'Spare'].map(k => m.getObjectByName(k)).filter(Boolean), radio: ruedas[0] ? ruedas[0].position.y : 0.4 };
+    const ruedas = ['FL', 'FR', 'ML', 'MR', 'RL', 'RR'].map(k => m.getObjectByName('Wheel_' + k)).filter(Boolean); group.userData.partes = { ruedas, caja: ['Body', 'Luggage', 'Spare'].map(k => m.getObjectByName(k)).filter(Boolean), radio: ruedas[0] ? ruedas[0].position.y : 0.4 };
     headlight.position.z = Math.min(-1.6, new THREE.Box3().setFromObject(src).min.z - 0.05); // el faro sale de la trompa, no de adentro de la carrocería
   });
 }
-function npcMesh(type, color) {
-  if (!gltfCache[type]) return vehicleMesh(type, color);
+/* tráfico: 10 autos en trafico.glb, un nodo por auto. El número es cuánto se repite cada uno */
+const AUTOS = { sedan: 5, hatchback: 5, wagon: 3, pickup: 5, suv: 3, compact: 3, minivan: 2, offroad: 2, coupe: 1, sport: 0.2 }, npcMat = {};
+function autoNpc(color, cual) {
+  if (!cual) { let r = Math.random() * Object.values(AUTOS).reduce((a, b) => a + b); for (cual in AUTOS) if ((r -= AUTOS[cual]) < 0) break; }
+  const m = gltfCache.trafico.getObjectByName(cual).clone(true); m.position.set(0, 0, 0);
+  m.traverse(o => {
+    if (!o.isMesh) return; o.castShadow = true; if (!/^NpcPaint/.test(o.material.name)) return;
+    const id = o.material.name + color; if (!npcMat[id]) { const c = npcMat[id] = o.material.clone(); c.userData = {}; REAL.pintarNpc(REAL.ensuciar(c), new THREE.Color(color)); } o.material = npcMat[id];
+  });
+  const L = new THREE.Box3().setFromObject(m).getSize(V1).z; return contacto(m, 2.5, L + 0.7);
+}
+function npcMesh(type, color, cual) {
+  if (type === 'auto' && gltfCache.trafico) return autoNpc(color, cual);
+  const som = m => type === 'truck' ? contacto(m, 3, 9.6) : contacto(m, 2.4, 5);
+  if (!gltfCache[type]) return som(vehicleMesh(type, color));
   const m = cloneModel(type, color), bag = m.getObjectByName('Luggage'); if (bag) bag.removeFromParent(); // el equipaje es solo del auto del jugador
   m.traverse(o => { if (o.isMesh && o.material.name === 'Accent') o.material = VM.rim; }); // y los detalles lima también
-  return m;
+  return som(m);
 }
-loadModel('auto'); loadModel('truck');
+loadModel('trafico'); loadModel('truck');
 loadModel('station').then(src => { // parador: una malla instanciada por material, todas con las mismas posiciones
   if (!src) return;
   const st = inst.station, old = st.mesh; st.parts = []; src.updateMatrixWorld(true);
@@ -1145,7 +1167,7 @@ function buildProps() {
 
 /* ---------- tráfico ---------- */
 const npcs = []; let npcTimer = 2;
-const NCOL = [0xb23a48, 0x2d6a9f, 0xe0e0e0, 0x30343a, 0xd9a441, 0x4e8f5a, 0x8d5fa8];
+const NCOL = [0xe6e6e2, 0xe6e6e2, 0xb4b8bb, 0xb4b8bb, 0x55595e, 0x55595e, 0x1b1d20, 0x8e1f26, 0x27466e, 0x6f8ea6, 0x2f4a38, 0xa8926a, 0xc08a2c]; // los más comunes, repetidos
 function clearNpcs() { for (const n of npcs) scene.remove(n.mesh); npcs.length = 0; }
 function spawnNpc() {
   if (!nav || nav.dist > 30) return;
@@ -1185,8 +1207,8 @@ function updateNpcs(dt) {
       n.x = st.x - st.tz * n.la; n.z = st.z + st.tx * n.la; n.vx = st.tx * n.v; n.vz = st.tz * n.v; const g = Math.atan2(st.tx, -st.tz) + (n.gira || 0); n.giro = g; tx = Math.sin(g); tz = -Math.cos(g); y = st.y;
     }
     const dx = n.x - px, dz = n.z - pz, d = Math.hypot(dx, dz); if (st.lost || (st.end && !n.golpe) || !isFinite(st.x) || !isFinite(d) || d > (n.golpe ? 700 : 1500)) { scene.remove(n.mesh); npcs.splice(k, 1); continue; }
-    n.mesh.position.set(n.x, y, n.z); n.mesh.rotation.y = -n.giro; for (const w of n.ruedas) w.rotation.x -= n.v / 0.42 * dt; if (!cerca || d < cerca.d) cerca = { d, v: Math.hypot(n.vx - Math.sin(heading) * v, n.vz + Math.cos(heading) * v) };
-    if (d < n.rad + 5) for (const a of [1.15, -1.15]) for (const b of n.masa > 1 ? [3.4, 1.2, -1.2, -3.4] : [1.15, -1.15]) { // círculos contra círculos
+    n.mesh.position.set(n.x, y, n.z); n.mesh.rotation.y = -n.giro; for (const w of n.ruedas) w.rotation.x -= n.v / (w.position.y || 0.42) * dt; if (!cerca || d < cerca.d) cerca = { d, v: Math.hypot(n.vx - Math.sin(heading) * v, n.vz + Math.cos(heading) * v) };
+    if (d < n.rad + 5) for (const a of VEH[S.veh].cir) for (const b of n.masa > 1 ? [3.4, 1.2, -1.2, -3.4] : [1.15, -1.15]) { // círculos contra círculos
       const x = px + Math.sin(heading) * a, z = pz - Math.cos(heading) * a, ex = x - n.x - tx * b, ez = z - n.z - tz * b, l = Math.hypot(ex, ez), R = n.masa > 1 ? 2.1 : 1.85; if (l >= R || l < 0.01) continue;
       const fza = rebotar(ex / l, ez / l, R - l, n); if (fza > 1.2) { n.golpe = n.golpe && n.golpe < 4 ? n.golpe : 0.01; n.w = clamp(n.w || 0, -1, 1) + (tx * ez - tz * ex) / l * Math.sign(b) * fza * 0.14 / n.masa; }
     }
@@ -1415,11 +1437,11 @@ function buildMenu() {
     add('Ducha', '20 min', Math.round(4 * k), () => { addTime(1200); S.hyg = 100; }, S.hyg < 98);
   }
   if (!city) {
-    add(S.veh === 'camper' ? 'Dormir en la van (8 h)' : 'Acampar junto al jeep (8 h)', `Recuperás ${Math.round(veh.camp * 100)}% del sueño`, 0, () => sleepFor(8, veh.camp, 'Acampás bajo las estrellas. Dormís 8 horas.'));
+    add(S.veh === 'camper' ? 'Dormir en el motorhome (8 h)' : 'Acampar junto al jeep (8 h)', `Recuperás ${Math.round(veh.camp * 100)}% del sueño`, 0, () => sleepFor(8, veh.camp, 'Acampás bajo las estrellas. Dormís 8 horas.'));
     if (!atPar) add('Baño en la naturaleza', 'Resuelve, pero no es muy higiénico', 0, () => { S.bla = 100; S.hyg = Math.max(0, S.hyg - 8); }, S.bla < 98);
   } else add('Siesta en el vehículo (2 h)', 'En la ciudad no se puede acampar', 0, () => sleepFor(2, 0.6, 'Una siesta corta…'));
-  if (S.prov > 0) add(`Comer provisiones (quedan ${S.prov})`, veh.shower ? 'Cocinás en la van · 20 min' : 'Algo rápido · 15 min', 0, () => { S.prov--; addTime(veh.shower ? 1200 : 900); S.hun = clamp(S.hun + (veh.shower ? 60 : 45), 0, 100); }, S.hun < 95);
-  if (veh.shower) add('Ducha de la van', '15 min', 0, () => { addTime(900); S.hyg = Math.max(S.hyg, 90); }, S.hyg < 88);
+  if (S.prov > 0) add(`Comer provisiones (quedan ${S.prov})`, veh.shower ? 'Cocinás en el motorhome · 20 min' : 'Algo rápido · 15 min', 0, () => { S.prov--; addTime(veh.shower ? 1200 : 900); S.hun = clamp(S.hun + (veh.shower ? 60 : 45), 0, 100); }, S.hun < 95);
+  if (veh.shower) add('Ducha del motorhome', '15 min', 0, () => { addTime(900); S.hyg = Math.max(S.hyg, 90); }, S.hyg < 88);
   if (S.fuel < 0.5 && !city && !atPar) { const b = document.createElement('button'); b.innerHTML = '<span>Pedir auxilio<small>Te traen 10 L · 2 horas de espera · se puede pagar a deuda</small></span><em>$120</em>'; b.onclick = () => { pay(120); S.fuel += 10; addTime(7200); save(true); updateHud(); buildMenu(); }; acts.appendChild(b); }
   if (offroad) { const b = document.createElement('button'); b.innerHTML = '<span>Volver a la ruta<small>Te remolcan hasta el camino más cercano · 1 hora</small></span><em>$30</em>'; b.onclick = () => { pay(30); addTime(3600); backToRoad(); save(true); updateHud(); buildMenu(); }; acts.appendChild(b); }
   if (GAR.abierto) { acts.append(GAR.el); verGaraje(S.veh); }
@@ -1632,22 +1654,25 @@ function confirmarPlan() {
 }
 
 /* ---------- colores del vehículo ---------- */
-const PALETA = [['Blanco hueso', 0xf3efe4], ['Arena', 0xb89f74], ['Grafito', 0x5d6163], ['Negro', 0x17191c], ['Rojo', 0xa3222b], ['Naranja', 0xd9651e], ['Mostaza', 0xd9a21b], ['Lima', 0x9be01d], ['Verde bosque', 0x2f5a3c], ['Petróleo', 0x1f6f7f], ['Celeste', 0x7db7d6], ['Azul', 0x23407f]];
-const PARTES = { auto: { a: 'Paint', b: 'Accent' }, camper: { a: 'White', b: 'Paint' } }; // material del .glb que pinta cada color
-const colores = { auto: { a: 0x5d6163, b: 0x9be01d }, camper: { a: 0xf3efe4, b: 0x1f6f7f } }, matJug = {};
-try { const c = JSON.parse(localStorage.getItem('ua_colores')); for (const t in colores) for (const k of ['a', 'b']) if (c && c[t] && Number.isInteger(c[t][k])) colores[t][k] = c[t][k]; } catch (e) {}
+const PALETA = [['Blanco hueso', 0xf3efe4], ['Arena', 0xb89f74], ['Grafito', 0x5d6163], ['Negro', 0x17191c], ['Rojo', 0xa3222b], ['Naranja', 0xd9651e], ['Ocre', 0xc97a24], ['Mostaza', 0xd9a21b], ['Lima', 0x9be01d], ['Verde bosque', 0x2f5a3c], ['Petróleo', 0x1f6f7f], ['Celeste', 0x7db7d6], ['Azul', 0x23407f]];
+const PARTES = { auto: { a: ['Paint'], b: ['Accent', 'RimPaint'] }, camper: { a: [], b: [] } }; // materiales del .glb que pinta cada color. El motorhome se pinta por máscara (material Coach)
+const colores = { auto: { a: 0xb89f74, b: 0xf3efe4 }, camper: { a: 0xc97a24, b: 0xf3efe4 } }, matJug = {}, tinte = {};
+for (const t in colores) tinte[t] = { a: new THREE.Color(), b: new THREE.Color() };
+try { const c = JSON.parse(localStorage.getItem('ua_colores2')); for (const t in colores) for (const k of ['a', 'b']) if (c && c[t] && Number.isInteger(c[t][k])) colores[t][k] = c[t][k]; } catch (e) {}
 function modeloJugador(type) { // materiales propios: cambiar el color no toca al tráfico
-  const m = gltfCache[type] ? cloneModel(type, PCOL[type]) : vehicleMesh(type, PCOL[type]);
+  const m = gltfCache[ARCH[type]] ? cloneModel(ARCH[type], PCOL[type]) : vehicleMesh(type, PCOL[type]);
+  for (const k of ['a', 'b']) tinte[type][k].setHex(colores[type][k]);
   m.traverse(o => {
-    if (!o.isMesh) return; const k = o.material === paint(PCOL[type]) ? 'a' : ['a', 'b'].find(k => o.material.name === PARTES[type][k]); if (!k) return;
+    if (o.isMesh && /^Coach/.test(o.material.name)) { const id = type + o.material.name; if (!matJug[id]) { const c = matJug[id] = o.material.clone(); c.userData = { t: type }; REAL.pintarPorMascara(REAL.ensuciar(c), ASSETS + 'models/motorhome_mascara.png', tinte[type]); } o.material = matJug[id]; return; }
+    if (!o.isMesh) return; const k = o.material === paint(PCOL[type]) ? 'a' : ['a', 'b'].find(k => PARTES[type][k].includes(o.material.name)); if (!k) return;
     const id = type + k + o.material.name; if (!matJug[id]) { const c = matJug[id] = o.material.clone(); c.userData = { t: type, k }; if (o.material.name) REAL.ensuciar(c); }
     o.material = matJug[id]; o.material.color.setHex(colores[type][k]);
   });
-  return m;
+  return type === 'camper' ? contacto(m, 3.1, 8.8, 0.05) : contacto(m, 2.5, 5.4, 0.1);
 }
 function pintar(type, k, hex) {
-  colores[type][k] = hex; for (const id in matJug) { const m = matJug[id]; if (m.userData.t === type && m.userData.k === k) m.color.setHex(hex); }
-  try { localStorage.setItem('ua_colores', JSON.stringify(colores)); } catch (e) {} if (S && S.veh === type) S.col = { ...colores[type] };
+  colores[type][k] = hex; tinte[type][k].setHex(hex); for (const id in matJug) { const m = matJug[id]; if (m.userData.t === type && m.userData.k === k) m.color.setHex(hex); }
+  try { localStorage.setItem('ua_colores2', JSON.stringify(colores)); } catch (e) {} if (S && S.veh === type) S.col2 = { ...colores[type] };
 }
 const GAR = { el: $('garage'), cv: $('garCv'), type: '', car: null, ang: 0.6 };
 function verGaraje(type) {
@@ -1658,17 +1683,18 @@ function verGaraje(type) {
     for (const [n, c] of PALETA) { const b = document.createElement('button'); b.type = 'button'; b.dataset.c = c; b.title = n; b.setAttribute('aria-label', n); b.style.background = '#' + c.toString(16).padStart(6, '0'); b.onclick = () => { pintar(type, k, c); marcar(); }; box.append(b); }
     const inp = document.createElement('input'); inp.type = 'color'; inp.title = 'Otro color'; inp.setAttribute('aria-label', 'Otro color'); inp.oninput = () => { pintar(type, k, parseInt(inp.value.slice(1), 16)); marcar(); }; box.append(inp); marcar();
   }
-  loadModel(type).then(() => { if (GAR.type !== type) return; if (!GAR.sc) armarGaraje(); if (GAR.car) GAR.sc.remove(GAR.car); GAR.sc.add(GAR.car = modeloJugador(type)); });
+  loadModel(ARCH[type]).then(() => { if (GAR.type !== type) return; if (!GAR.sc) armarGaraje(); if (GAR.car) GAR.sc.remove(GAR.car); GAR.sc.add(GAR.car = modeloJugador(type)); });
 }
 function armarGaraje() {
   const s = GAR.sc = new THREE.Scene(); s.background = new THREE.Color(0x1a2029); s.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.7;
   const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(4, 7, -5); s.add(l);
-  const p = new THREE.Mesh(new THREE.CircleGeometry(3.4, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x39424e, roughness: 0.9 })); s.add(p); GAR.cam = new THREE.PerspectiveCamera(26, 2, 0.1, 60);
+  const p = new THREE.Mesh(new THREE.CircleGeometry(4.6, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x39424e, roughness: 0.9 })); s.add(p); GAR.cam = new THREE.PerspectiveCamera(26, 2, 0.1, 60);
 }
 const quieto = matchMedia('(prefers-reduced-motion:reduce)').matches, tamR = new THREE.Vector2();
 function dibujarGaraje(dt) { // usa el mismo renderer y copia el resultado: sin un segundo contexto WebGL
   const cv = GAR.cv, w = cv.clientWidth, h = cv.clientHeight; if (!GAR.car || !w) return false;
-  if (!quieto) GAR.ang += dt * 0.45; GAR.cam.aspect = w / h; GAR.cam.position.set(Math.sin(GAR.ang) * 9.6, 2.8, -Math.cos(GAR.ang) * 9.6); GAR.cam.lookAt(0, 0.85, 0); GAR.cam.updateProjectionMatrix();
+  const lej = GAR.type === 'camper' ? 15.5 : 11;
+  if (!quieto) GAR.ang += dt * 0.45; GAR.cam.aspect = w / h; GAR.cam.position.set(Math.sin(GAR.ang) * lej, lej * 0.27, -Math.cos(GAR.ang) * lej); GAR.cam.lookAt(0, GAR.type === 'camper' ? 1.25 : 0.95, 0); GAR.cam.updateProjectionMatrix();
   const pr = renderer.getPixelRatio(), W = Math.round(w * pr), H = Math.round(h * pr); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   renderer.getSize(tamR); renderer.setRenderTarget(null); renderer.setViewport(0, 0, w, h); renderer.render(GAR.sc, GAR.cam);
   cv.getContext('2d').drawImage(renderer.domElement, 0, renderer.domElement.height - H, W, H, 0, 0, W, H); renderer.setViewport(0, 0, tamR.x, tamR.y); return true;
@@ -1691,7 +1717,7 @@ function setVehicle(type) {
 function startGame(state) {
   S = state; delete S.speed; if (!S.scale) S.scale = 1; WK = S.scale; elevZoom(); pilot.on = false; pilot.choice = {}; country = '';
   const goal = ENDS[S.dir]; { const G = dijkstra([[0, nodeNear(goal.lat, goal.lon), -1]]); distGoal = G.d; nextEdge = G.n; }
-  if (S.col) Object.assign(colores[S.veh], S.col); else S.col = { ...colores[S.veh] };
+  if (S.col2) Object.assign(colores[S.veh], S.col2); else S.col2 = { ...colores[S.veh] };
   setVehicle(S.veh); heading = S.h || 0; ruta = null;
   // espera breve a que bajen las teselas de relieve de la zona de partida
   setOrigin(S.lat, S.lon); px = pz = 0; ELEV.on = false; ensureTiles();
@@ -1960,7 +1986,7 @@ function chocar(offroad) {
   if (HIT && HIT.h.puente && nav && Math.hypot(px - HIT.x, pz - HIT.z) < HIT.r1) { const lim = ROADW[nav.e.cls] / 2 - 0.4, d = nav.dist; if (d > lim) rebotar((nav.x - px) / d, (nav.z - pz) / d, Math.min(1, d - lim)); return; } // baranda
   if (!offroad) return; // sobre la ruta no hay obstáculos fijos
   const hx = Math.sin(heading), hz = -Math.cos(heading), R = 0.95;
-  for (const l of [1.15, -1.15]) {
+  for (const l of VEH[S.veh].cir) {
     let x = px + hx * l, z = pz + hz * l; const circulo = (cx, cz, r) => { const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz); if (d < r + R && d > 0.001) { const p = r + R - d; rebotar(dx / d, dz / d, p); x += dx / d * p; z += dz / d * p; } };
     bosque.troncos(x, z, circulo);
     for (const q of solidos.get(Math.floor(x / 40) * 8192 + Math.floor(z / 40)) || []) {
@@ -2045,7 +2071,7 @@ function loop(now) {
         const P = car.userData.partes; if (P) { for (const o of P.caja) o.rotation.set(paused ? 0 : cabeceo, 0, paused ? 0 : rolido); for (const w of P.ruedas) { w.rotation.order = 'YXZ'; if (!paused) w.rotation.x -= v / P.radio * dd; if (w.position.z < 0) w.rotation.y = -Math.atan(VEH[S.veh].ejes * steer * curvaMax(sp, { ag: 1 })); } }
       }
       camYaw = camSnap ? heading : camYaw + wrap(heading - camYaw) * (1 - Math.exp(-dt * 4.2)); const cx = Math.sin(camYaw), cz = -Math.cos(camYaw);
-      const back = (S.veh === 'camper' ? 10 : 7.4) + sp * 0.03, up = (S.veh === 'camper' ? 4 : 3) + sp * 0.012;
+      const back = (S.veh === 'camper' ? 12.5 : 8) + sp * 0.03, up = (S.veh === 'camper' ? 4.7 : 3.2) + sp * 0.012;
       V1.set(px - cx * back, carY + up, pz - cz * back);
       { const f = camBase + 9 * clamp(sp / 42, 0, 1); if (Math.abs(f - camera.fov) > 0.05) { camera.fov = lerp(camera.fov, f, clamp(dt * 3, 0, 1)); camera.updateProjectionMatrix(); } }
       if (window.__camSide) V1.set(px + fz * 5 + fx * 3.2, carY + 1.6, pz - fx * 5 + fz * 3.2);
@@ -2071,7 +2097,7 @@ fetch('roads.json').then(r => r.json()).then(d => {
   const hot = migrar(window.claude && window.claude.hot && window.claude.hot.data);
   savedGame = (hot && hot.veh && VEH[hot.veh] ? hot : null) || loadLocal(); offerContinue();
   initCloud();
-  window.__game = { ZONA, zonaAt, get S() { return S; }, get nav() { return nav; }, pieces, npcs, edges, set v(x) { v = x; }, get v() { return v; }, pilot, togglePilot, requestStop, QUAL, applyQuality, renderer, LV, terrainH, TI, TB, inst, grassMesh, flowerMesh, buildLevel, ELEV, elevAt, places, placeAt, toRoad() { const n = findNav(5000); if (n) { px = n.x; pz = n.z; nav = findNav(50); } }, teleport(lat, lon) { const sn = snapToNetwork(lat, lon); placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn); }, addTime, inst };
+  window.__game = { npcMesh, ZONA, zonaAt, get S() { return S; }, get nav() { return nav; }, pieces, npcs, edges, set v(x) { v = x; }, get v() { return v; }, pilot, togglePilot, requestStop, QUAL, applyQuality, renderer, LV, terrainH, TI, TB, inst, grassMesh, flowerMesh, buildLevel, ELEV, elevAt, places, placeAt, toRoad() { const n = findNav(5000); if (n) { px = n.x; pz = n.z; nav = findNav(50); } }, teleport(lat, lon) { const sn = snapToNetwork(lat, lon); placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn); }, addTime, inst };
   requestAnimationFrame(loop);
 }).catch(err => { $('loadTxt').textContent = 'No se pudieron cargar las rutas. Recargá la página.'; console.error(err); });
 })();

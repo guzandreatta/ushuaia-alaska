@@ -25,7 +25,7 @@ Three.js se descarga de internet (jsDelivr) al abrir la página, así que la pri
 - `roads.json`: red de rutas de América (Natural Earth) y ciudades.
 - `assets/`: texturas, cielos, vegetación e interfaz.
 - `assets/refs/`: imágenes de referencia de los vehículos y el parador (no las usa el juego).
-- `assets/models/`: modelos 3D (`auto` es el jeep, `camper` es la van, más `truck` y `station`, en `.glb`). Miran hacia -Z, están en metros y apoyan en y = 0. `moto.glb` quedó de antes y el juego ya no lo usa. Si falta alguno, el juego usa el modelo de respaldo hecho por código.
+- `assets/models/`: modelos 3D en `.glb`. Los del jugador son `defender` y `motorhome` (con `motorhome_mascara.png`, que indica qué se pinta), y `trafico` tiene los 10 autos del tráfico. `truck` y `station` están hechos por código. Miran hacia -Z, están en metros y apoyan en y = 0. `auto.glb`, `camper.glb` y `moto.glb` quedaron de antes y el juego ya no los usa. Si falta alguno, el juego usa el modelo de respaldo hecho por código.
 - `tools/blender/`: scripts que generan esos modelos. `sh tools/blender/build_all.sh` regenera todos (o `... build_all.sh moto` uno solo), con sus `.blend` y vistas previas. En `tools/blender/anteriores/` quedan la moto trail, el hatchback y el furgón de la primera versión.
 
 ## Assets
@@ -85,7 +85,9 @@ Flechas o WASD para manejar, espacio frena, P piloto, M mapa, E parar, R radio, 
 
 ## Vehículos y colores
 
-Se juega con jeep o van. Los colores de carrocería y detalles se eligen al empezar o en el menú de parada. `PALETA` tiene los colores y `PARTES` indica qué material del `.glb` pinta cada uno.
+Se juega con jeep (Defender 110) o motorhome. Los colores de carrocería y detalles se eligen al empezar o en el menú de parada. `PALETA` tiene los colores y `PARTES` indica qué material del `.glb` pinta cada uno. El motorhome y el tráfico se tiñen por máscara en `real.js`, para conservar el desgaste.
+
+Los modelos descargados se adaptan con los scripts de `tools/blender/externos/` (el uso está al principio de cada uno). Los originales no están en el repositorio: se bajan de los links de abajo.
 
 ## Clima
 
@@ -115,4 +117,8 @@ Tocando una ruta o ciudad se puede saltar hasta ahí, previa confirmación. No s
 - AWS Terrain Tiles: [atribuciones de Tilezen/Joerd](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 
 Los créditos se muestran en la pantalla de inicio.
+- Vehículos, CC BY 4.0, modificados (simplificados, escalados y con otra pintura):
+  - [Land Rover Defender 110](https://sketchfab.com/3d-models/land-rover-defender-110-5773ec04488b46148816b5f7a9f3f44f), de meeww.
+  - [GMC Motorhome reimagined](https://sketchfab.com/3d-models/free-gmc-motorhome-reimagined-low-poly-6hiH0iyDqXqtdD9wbqSbyLLhKmz), de Lionsharp Studios.
+  - [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5), de Comrade1280.
 - Texturas, cielos y árboles: [Poly Haven](https://polyhaven.com), CC0.

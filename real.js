@@ -233,9 +233,27 @@ export function banquina() {
 }
 /* vehículos: polvo que sube desde abajo, manchas y brillo desparejo. Los brillos y los vidrios transparentes quedan limpios */
 const LIMPIO = /HeadLight|TailLight|Windshield|Indicator/;
+/* pintura por máscara: R tiñe la carrocería y G las franjas. La textura trae esas zonas en gris (blanco = 0.6), así el desgaste se conserva con cualquier color */
+const mascaras = {};
+export function pintarPorMascara(m, url, tinte) {
+  const t = mascaras[url] || (mascaras[url] = new THREE.TextureLoader().load(url, x => { x.needsUpdate = true; })); t.flipY = false; t.anisotropy = 8;
+  const antes = m.onBeforeCompile;
+  m.onBeforeCompile = sh => {
+    antes(sh); sh.uniforms.uMas = { value: t }; sh.uniforms.uCa = { value: tinte.a }; sh.uniforms.uCb = { value: tinte.b };
+    sh.fragmentShader = 'uniform sampler2D uMas; uniform vec3 uCa; uniform vec3 uCb;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  { vec2 k = texture2D(uMas, vMapUv).rg; diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb / 0.6, 1.4) * (uCa * k.r + uCb * k.g) / max(k.r + k.g, 0.001), min(k.r + k.g, 1.0)); }`);
+  };
+  m.customProgramCacheKey = () => 'mascara' + m.name; return m;
+}
+/* autos del tráfico: la máscara viene en el canal R del mapa de rugosidad y metal */
+export function pintarNpc(m, color) {
+  const antes = m.onBeforeCompile;
+  m.onBeforeCompile = sh => { antes(sh); sh.uniforms.uCa = { value: color }; sh.fragmentShader = 'uniform vec3 uCa;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb / 0.6, 1.5) * uCa, texture2D(roughnessMap, vRoughnessMapUv).r);'); };
+  m.customProgramCacheKey = () => 'npc'; return m;
+}
 export function ensuciar(m) {
   if (LIMPIO.test(m.name) || m.transparent || m.userData.sucio) return m; m.userData.sucio = true;
-  const rueda = m.name === 'Tire' || m.name === 'Rim' ? 1 : 0, vid = m.name === 'Glass' ? 0.35 : 1; // las ruedas tienen su propio centro: polvo parejo
+  const rueda = /^(Tire|Rim|CoachWheel)/.test(m.name) ? 1 : 0, vid = m.name === 'Glass' ? 0.35 : 1; // las ruedas tienen su propio centro: polvo parejo
   m.onBeforeCompile = sh => {
     sh.uniforms.uD = { value: desg }; sh.uniforms.uS = { value: new THREE.Vector2(rueda, vid) };
     sh.vertexShader = 'varying vec3 vO; varying vec3 vON;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vO = position; vON = normal;');
