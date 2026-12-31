@@ -281,7 +281,7 @@ BCOL.forEach((c, i) => { GEO['b' + i] = buildingGeo(); });
 for (const [k, u0, u1, v1] of [['c1', 0.25, 0.6, 0.16], ['c2', 0.25, 0.6, 0.31], ['g1', 0, 1, 0.16], ['g2', 0, 1, 0.31]]) { // casas y galpones: 1 o 2 filas de ventanas de la misma fachada
   const g = buildingGeo(), uv = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < uv.count; i++) if (Math.abs(n.getY(i)) < 0.5) uv.setXY(i, lerp(u0, u1, uv.getX(i)), uv.getY(i) * v1); GEO[k] = g;
 } // techo a dos aguas
-const CAP = { conifer: 3200, broadleaf: 3200, lejos: 3200, palm: 900, cactus: 500, shrub: 2600, rock: 1300, b0: 500, b1: 500, b2: 500, b3: 500, b4: 500, b5: 500, techo: 3000, c1: 2500, c2: 2000, g1: 700, g2: 700, station: 6, cornisa: 1400, chim: 1800, poste: 90, mojon: 160 };
+const CAP = { conifer: 3200, broadleaf: 3200, lejos: 3200, palm: 900, cactus: 500, shrub: 2600, rock: 1300, b0: 500, b1: 500, b2: 500, b3: 500, b4: 500, b5: 500, techo: 3000, c1: 2500, c2: 2000, g1: 700, g2: 700, station: 6, cornisa: 4500, chim: 1800, poste: 90, mojon: 160 };
 if (!isMobile) { CAP.lejos = 4200; for (let i = 0; i < 6; i++) CAP['b' + i] = 700; CAP.techo = 4200; }
 const inst = {}, casaMat = REAL.fachada(new THREE.MeshStandardMaterial({ roughness: 0.85 }));
 for (const k in CAP) {
@@ -377,7 +377,8 @@ function vehicleMesh(type, color) {
 }
 /* modelos .glb hechos con tools/blender: se cargan una sola vez y se clonan. Si falta el archivo, queda el modelo por código */
 const gltfCache = {}, gltfLoads = {}, gltfPaint = {};
-function loadModel(type) { return gltfLoads[type] || (gltfLoads[type] = new GLTFLoader().loadAsync(ASSETS + 'models/' + type + '.glb').then(gl => { gl.scene.traverse(o => { if (o.isMesh) REAL.ensuciar(o.material); }); return gltfCache[type] = gl.scene; }, () => null)); }
+function loadModel(type) { return gltfLoads[type] || (gltfLoads[type] = new GLTFLoader().loadAsync(ASSETS + 'models/' + type + '.glb').then(gl => { gl.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; if (/^Glass/.test(m.name)) { m.transparent = false; m.opacity = 1; m.depthWrite = true; m.color.setHex(0x0c1519); m.metalness = 0.5; m.roughness = 0.07; } REAL.ensuciar(m); }); // vidrios polarizados: reflejan y no dejan ver adentro
+  return gltfCache[type] = gl.scene; }, () => null)); }
 function cloneModel(type, color) { // comparte geometrías; el material "Paint" se tiñe, con una copia por color
   const m = gltfCache[type].clone(true);
   m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; if (o.material.name === 'Paint') { if (!gltfPaint[color]) { const c = gltfPaint[color] = o.material.clone(); c.userData = {}; REAL.ensuciar(c); c.color.setHex(color); } o.material = gltfPaint[color]; } });
@@ -1080,15 +1081,23 @@ function buildZona(mask, mk) { // ciudad real: calles, edificios y lugares (solo
   }
   ZONA.d.edif.forEach(([lon, lat, w, d, rot, h], i) => {
     const x = LX(lon), z = LZ(lat); if (Math.hypot(x - px, z - pz) > 1400) return;
-    const y = terrainH(x, z, 8), base = 0.5 + 0.07 * Math.max(w, d), t = inst.techo, chico = w * d < 260 && h < 9; // base enterrada: la ciudad está en pendiente
+    const ap = apoyo(x, z, rot, w, d, 0, 7); if (!ap) return; const y = ap.y, base = 0.5 + 0.07 * Math.max(w, d), t = inst.techo, chico = w * d < 260 && h < 9; // base enterrada: la ciudad está en pendiente
     const tipo = h >= 9 ? 'b' + i % 6 : (Math.max(w, d) > 18 ? 'g' : 'c') + (h < 5 ? 1 : 2), m = inst[tipo]; if (m.n >= m.cap) return;
-    put(tipo, x, z, rot, w, h + base, d, y - base); if (h < 9) m.mesh.setColorAt(m.n - 1, CCOL[Math.floor(hash(i, 1, 1) * CCOL.length)]); mask.add(mk(x, z));
+    put(tipo, x, z, rot, w, h + base, d, y - base); zocalo(x, z, rot, w, d, y - base, ap.mn); if (h < 9) m.mesh.setColorAt(m.n - 1, CCOL[Math.floor(hash(i, 1, 1) * CCOL.length)]); mask.add(mk(x, z));
     if (h >= 9) azotea(x, z, rot, w, d, y + h, i);
     else if (chico && hash(i, 5, 5) < 0.6) { const u = (hash(i, 6, 6) - 0.5) * 0.6, L = Math.max(w, d) * u, g = rot + (w < d ? Math.PI / 2 : 0); put('chim', x + Math.cos(g) * L, z - Math.sin(g) * L, rot, 0.55, 1.3, 0.55, y + h + Math.min(w, d) * 0.22); }
     if (chico && t.n < t.cap) { put('techo', x, z, rot + (w < d ? Math.PI / 2 : 0), Math.max(w, d) + 0.7, Math.min(w, d) * 0.32, Math.min(w, d) + 0.8, y + h - 0.02); t.mesh.setColorAt(t.n - 1, TCOL[Math.floor(hash(i, 2, 2) * TCOL.length)]); }
   });
   for (const k of ['techo', 'c1', 'c2', 'g1', 'g2']) if (inst[k].mesh.instanceColor) inst[k].mesh.instanceColor.needsUpdate = true;
 }
+/* piso de un edificio según el terreno que pisa (con margen alrededor); null si hay demasiada pendiente o agua */
+function apoyo(x, z, rot, w, d, margen, tope) {
+  const c = Math.cos(rot), s = Math.sin(rot); let mn = 1e9, mx = -1e9;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const u = a * (w / 2 + margen), k = b * (d / 2 + margen), h = terrainH(x + u * c + k * s, z - u * s + k * c, 8); if (h < TI.water + 0.4) return null; mn = Math.min(mn, h); mx = Math.max(mx, h); if (mx - mn > tope) return null; }
+  return { mn, y: lerp(mn, mx, 0.7) };
+}
+/* zócalo de hormigón que baja hasta el suelo en el lado más bajo de la ladera */
+function zocalo(x, z, rot, w, d, y, mn) { if (mn - 0.3 < y) put('cornisa', x, z, rot, w + 0.12, y - mn + 0.6, d + 0.12, mn - 0.5); }
 function azotea(x, z, rot, w, d, y, i) { // cornisa y cajas de tanque o escalera
   put('cornisa', x, z, rot, w + 0.5, 0.34, d + 0.5, y - 0.1); const c = Math.cos(rot), s = Math.sin(rot), u = (hash(i, 7, 7) - 0.5) * w * 0.5, k = (hash(i, 8, 8) - 0.5) * d * 0.5;
   put('chim', x + u * c + k * s, z - u * s + k * c, rot, 1.6 + 1.6 * hash(i, 9, 9), 1.5 + hash(i, 10, 10), 2.2, y);
@@ -1169,10 +1178,11 @@ function buildProps() {
     if (city) {
       const nb = Math.floor(cf * 9 + hash(cx, cy, 7) * 2);
       for (let k = 0; k < nb; k++) {
-        const x = x0 + hash(cx, cy, k * 3 + 11) * wX, z = z0 - hash(cx, cy, k * 3 + 12) * wZ; if (mask.has(mk(x, z))) continue;
         const big = city.pop > 400 && cf > 0.6, hh = big ? 12 + hash(cx, cy, k + 90) * 50 : 3.5 + hash(cx, cy, k + 90) * (city.pop > 60 ? 9 : 4);
-        const bw = 9 + hash(cx, cy, k + 60) * 12, bd = 9 + hash(cx, cy, k + 70) * 12, br = Math.floor(hash(cx, cy, k + 50) * 4) * Math.PI / 2 + 0.2, by = terrainH(x, z, 8); if (by < TI.water + 0.4) continue;
-        put('b' + Math.floor(hash(cx, cy, k + 80) * 6), x, z, br, bw, hh, bd, by - 0.8); azotea(x, z, br, bw, bd, by - 0.8 + hh, cx * 31 + cy * 7 + k);
+        const bw = 9 + hash(cx, cy, k + 60) * 12, bd = 9 + hash(cx, cy, k + 70) * 12, br = Math.floor(hash(cx, cy, k + 50) * 4) * Math.PI / 2 + 0.2; let x, z, ap = null;
+        for (let q = 0; q < 14 && !ap; q++) { x = x0 + hash(cx, cy, k * 3 + 11 + q * 977) * wX; z = z0 - hash(cx, cy, k * 3 + 12 + q * 977) * wZ; if (!mask.has(mk(x, z)) && libre(x, z, Math.max(bw, bd) * 0.6)) ap = apoyo(x, z, br, bw, bd, 3, 4); }
+        if (!ap) continue; const by = ap.y; // busca un lugar plano y seco dentro de la celda
+        put('b' + Math.floor(hash(cx, cy, k + 80) * 6), x, z, br, bw, hh, bd, by - 0.8); zocalo(x, z, br, bw, bd, by - 0.8, ap.mn); azotea(x, z, br, bw, bd, by - 0.8 + hh, cx * 31 + cy * 7 + k);
       }
     }
     if (!(ELEV.on && zonaAt(clat, clon) === 1)) for (let pi = 0; pi < b.props.length; pi++) {
