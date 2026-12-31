@@ -212,7 +212,7 @@ function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.w
 function paintLines(g, w, h) { g.fillStyle = '#e9e9e2'; g.fillRect(w * 0.045, 0, w * 0.03, h); g.fillRect(w * 0.925, 0, w * 0.03, h); g.fillStyle = '#f0b90b'; g.fillRect(w / 2 - w * 0.02, 0, w * 0.04, h * 0.55); }
 const roadMat = [0, 1, 2].map(c => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: c === 2 ? 0.95 : 0.82, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 roadMat[0].map = roadMat[1].map = canvasTex(256, 512, (g, w, h) => { g.fillStyle = '#4b4d52'; g.fillRect(0, 0, w, h); paintLines(g, w, h); });
-roadMat[2].color.set(0x9a8566); roadMat.forEach((m, c) => REAL.rutaReal(m, c === 2)); const banqMat = REAL.banquina();
+roadMat[2].color.set(0x9a8566); roadMat.forEach((m, c) => REAL.rutaReal(m, c === 2)); const banqMat = REAL.banquina(), cordonMat = REAL.calzada();
 loadTex('asphalt_albedo.jpg', { srgb: true, onLoad: t => {
   const tx = canvasTex(512, 1024, (g, w, h) => { g.drawImage(t.image, 0, 0, w, h / 2); g.drawImage(t.image, 0, h / 2, w, h / 2); g.globalAlpha = 0.92; paintLines(g, w, h); });
   roadMat[0].map = roadMat[1].map = tx; roadMat[0].needsUpdate = roadMat[1].needsUpdate = true;
@@ -262,7 +262,7 @@ function buildingGeo() {
   for (let i = 0; i < nrm.count; i++) if (Math.abs(nrm.getY(i)) > 0.5) uv.setXY(i, 0.012, 0.012);
   return g;
 }
-const BCOL = [0xc9c4b6, 0xb79f78, 0x93a0a6, 0xc4b48f, 0xa8755a, 0x8f9c86];
+const BCOL = [0xd2ccbd, 0xc4b08c, 0xa9b0b2, 0xd6cbb0, 0xb08a70, 0xbdbab0];
 const GEO = {
   conifer: shade(merge([part(new Cy(0.22, 0.32, 1.6, 6), 0x6b4a2f, 0, 0.8, 0), part(new Co(2.1, 3.4, 8), 0x2f6b3c, 0, 2.9, 0), part(new Co(1.7, 3.0, 8), 0x3a7d45, 0, 4.6, 0), part(new Co(1.25, 2.6, 8), 0x4a9150, 0, 6.2, 0), part(new Co(0.75, 2.0, 8), 0x5ea85c, 0, 7.6, 0)]), 8.6),
   broadleaf: shade(merge([part(new Cy(0.26, 0.4, 2.8, 6), 0x70533a, 0, 1.4, 0), part(new Ico(2.2, 1), 0x5a9e3a, 0, 4.1, 0), part(new Ico(1.7, 1), 0x79b743, -1.5, 4.9, 0.6), part(new Ico(1.6, 1), 0x6cad3f, 1.4, 4.7, -0.7), part(new Ico(1.5, 1), 0x9ccc52, 0.2, 5.9, 0.2)]), 7.4),
@@ -275,6 +275,7 @@ const GEO = {
 };
 GEO.losa = part(new B(1, 1, 1).translate(0, 0.5, 0), 0xa9a498); GEO.cornisa = part(new B(1, 1, 1).translate(0, 0.5, 0), 0x77746c); GEO.chim = merge([part(new B(1, 1, 1).translate(0, 0.5, 0), 0x6b5a50), part(new B(1.25, 0.08, 1.25), 0x4b4843, 0, 0.96, 0)]);
 GEO.poste = merge([part(new Cy(0.1, 0.15, 9.4, 8), 0x5a4a3a, 0, 4.2, 0), part(new B(2.2, 0.12, 0.1), 0x4c4034, 0, 8.3, 0.12), ...[-1, 0, 1].map(s => part(new Cy(0.045, 0.06, 0.2, 6), 0x7d8a86, s, 8.46, 0.12)), part(new B(0.05, 1.1, 0.05).rotateZ(0.75), 0x4c4034, 0.4, 7.95, 0.12), part(new B(0.05, 1.1, 0.05).rotateZ(-0.75), 0x4c4034, -0.4, 7.95, 0.12)]);
+GEO.farol = merge([part(new Cy(0.06, 0.1, 7.4, 8), 0x3a4044, 0, 3.7, 0), part(new B(1.9, 0.08, 0.08), 0x3a4044, 0.9, 7.35, 0), part(new B(0.62, 0.1, 0.24), 0x3a4044, 1.75, 7.36, 0), part(new B(0.5, 0.05, 0.18), 0xffffff, 1.75, 7.29, 0)]);
 GEO.mojon = merge([part(new B(0.11, 1.15, 0.05), 0xd9d8d2, 0, 0.42, 0), part(new B(0.115, 0.16, 0.055), 0x15161a, 0, 0.84, 0), part(new B(0.06, 0.1, 0.065), 0xc22a1a, 0, 0.84, 0)]);
 BCOL.forEach((c, i) => { GEO['b' + i] = buildingGeo(); });
 { const g = new B(1, 1, 1).toNonIndexed(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0) p.setZ(i, 0); p.setY(i, p.getY(i) + 0.5); } g.computeVertexNormals(); GEO.gablete = g; // el triángulo del frente va aparte, con el color de la pared; el techo son solo las dos aguas y la base
@@ -283,8 +284,8 @@ BCOL.forEach((c, i) => { GEO['b' + i] = buildingGeo(); });
 for (const [k, u0, u1, v1] of [['c1', 0.25, 0.6, 0.16], ['c2', 0.25, 0.6, 0.31], ['g1', 0, 1, 0.16], ['g2', 0, 1, 0.31]]) { // casas y galpones: 1 o 2 filas de ventanas de la misma fachada
   const g = buildingGeo(), uv = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < uv.count; i++) if (Math.abs(n.getY(i)) < 0.5) uv.setXY(i, lerp(u0, u1, uv.getX(i)), uv.getY(i) * v1); GEO[k] = g;
 } // techo a dos aguas
-const CAP = { conifer: 3200, broadleaf: 3200, lejos: 3200, palm: 900, cactus: 500, shrub: 2600, rock: 1300, b0: 500, b1: 500, b2: 500, b3: 500, b4: 500, b5: 500, techo: 3000, c1: 2500, c2: 2000, g1: 700, g2: 700, station: 6, cornisa: 5000, losa: 9000, gablete: 4200, chim: 1800, poste: 90, mojon: 160 };
-if (!isMobile) { CAP.lejos = 4200; for (let i = 0; i < 6; i++) CAP['b' + i] = 700; CAP.techo = 4200; }
+const CAP = { conifer: 3200, broadleaf: 3200, lejos: 3200, palm: 900, cactus: 500, shrub: 2600, rock: 1300, b0: 500, b1: 500, b2: 500, b3: 500, b4: 500, b5: 500, techo: 3000, c1: 2500, c2: 2000, g1: 700, g2: 700, station: 6, cornisa: 5000, losa: 9000, gablete: 4200, chim: 1800, poste: 90, mojon: 160, farol: 1400 };
+if (!isMobile) { CAP.lejos = 4200; for (let i = 0; i < 6; i++) CAP['b' + i] = 1400; CAP.techo = 4200; CAP.losa = 16000; CAP.cornisa = 9000; CAP.c1 = CAP.c2 = 3500; }
 const inst = {}, casaMat = REAL.fachada(new THREE.MeshStandardMaterial({ roughness: 0.85 }));
 for (const k in CAP) {
   let mat = vcMat;
@@ -292,6 +293,7 @@ for (const k in CAP) {
   else if (k.length === 2) mat = casaMat;
   if (k === 'techo') { mat = REAL.techoReal(); mat.side = THREE.DoubleSide; }
   if (k === 'gablete') mat = new THREE.MeshStandardMaterial({ roughness: 0.9 });
+  if (k === 'farol') mat = REAL.farol(vcMat);
   if (k === 'shrub') [GEO.shrub, mat] = REAL.arbusto();
   if (k === 'rock') [GEO.rock, mat] = REAL.roca();
   const mesh = new THREE.InstancedMesh(GEO[k], mat, CAP[k]);
@@ -636,7 +638,9 @@ function h0At() { return TB[0] * 0.95 * (n3(NPx / 2600, NPy / 2600, NPz / 2600) 
 let HIT = null; // hito cercano: { h, x, z (en la ruta), cx, cz (centro), ox, oz (hacia afuera), y, r1, r2 }
 function roadYAt(x, z) {
   bpAt(x, z); noisePos(x, z); let y = Math.max(ELEV.on ? elevGame(x, z) : h0At(), waterLevel() + 1.3) + 0.3;
-  if (HIT && !HIT.h.hondo) { const q = Math.hypot(x - HIT.cx, z - HIT.cz); if (q < HIT.r2) y = HIT.h.puente ? lerp(y, HIT.h.puente, 1 - smooth(HIT.r1 * 0.55, HIT.r2, q)) : lerp(y, HIT.y + 0.3, 1 - smooth(HIT.r1, HIT.r2, q)); }
+  return yHito(x, z, y);
+}
+function yHito(x, z, y) { if (HIT && !HIT.h.hondo) { const q = Math.hypot(x - HIT.cx, z - HIT.cz); if (q < HIT.r2) y = HIT.h.puente ? lerp(y, HIT.h.puente, 1 - smooth(HIT.r1 * 0.55, HIT.r2, q)) : lerp(y, HIT.y + 0.3, 1 - smooth(HIT.r1, HIT.r2, q)); }
   return y;
 }
 const hitoCache = new Map();
@@ -666,12 +670,12 @@ function ponerLugar() { // arma o acomoda el modelo del hito activo
 }
 
 /* campo de distancia a la ruta (grueso, 50 m) y puntos finos de ruta (cada ~5 m) */
-const DFN = 288, DFC = 50, DF = new Float32Array(DFN * DFN); let dfx = 0, dfz = 0, dfReady = false;
+const DFN = 288, DFC = 50, DF = new Float32Array(DFN * DFN); let DY = new Float32Array(DFN * DFN), DY2 = new Float32Array(DFN * DFN); const DYn = new Uint16Array(DFN * DFN); /* DY: cuánto sube o baja el terreno para acompañar a la ruta más cercana */ let dfx = 0, dfz = 0, dfReady = false;
 let RPn = 0, RPx = new Float32Array(1), RPz = RPx, RPy = RPx, RPw = RPx, RPgx = RPx, RPgz = RPx, RPc = new Int8Array(1); const RPH = new Map();
 const RPR = 3700; // radio con la ruta exacta: cubre hasta el último árbol que se planta (esquina de 2.400 m) más lo que se avanza entre recálculos
 const NR = { d: 0, y: 0, bajo: 0 }; // bajo: la ruta más baja de las cercanas, para que en un cruce el suelo no tape ninguna
 function rebuildRoadFields() {
-  dfx = px; dfz = pz; DF.fill(1e6);
+  dfx = px; dfz = pz; DF.fill(1e6); DY.fill(0); DYn.fill(0);
   const half = DFN * DFC / 2;
   let cnt = 0; for (const p of pieces.values()) cnt += Math.ceil(p.len / 5) + p.n + 2;
   RPx = new Float32Array(cnt); RPz = new Float32Array(cnt); RPy = new Float32Array(cnt); RPw = new Float32Array(cnt); RPgx = new Float32Array(cnt); RPgz = new Float32Array(cnt); RPc = new Int8Array(cnt); RPn = 0; RPH.clear();
@@ -679,7 +683,7 @@ function rebuildRoadFields() {
     const hw = ROADW[p.e.cls] / 2, near = !(px < p.minx - RPR || px > p.maxx + RPR || pz < p.minz - RPR || pz > p.maxz + RPR);
     for (let k = 0; k < p.n; k++) {
       const x1 = p.xs[k], z1 = p.zs[k], x2 = p.xs[k + 1], z2 = p.zs[k + 1], m = Math.max(1, Math.ceil(p.sl[k] / 40));
-      for (let j = 0; j <= m; j++) { const gx = Math.floor((lerp(x1, x2, j / m) - dfx + half) / DFC), gz = Math.floor((lerp(z1, z2, j / m) - dfz + half) / DFC); if (gx >= 0 && gz >= 0 && gx < DFN && gz < DFN) DF[gz * DFN + gx] = 0; }
+      for (let j = 0; j <= m; j++) { const gx = Math.floor((lerp(x1, x2, j / m) - dfx + half) / DFC), gz = Math.floor((lerp(z1, z2, j / m) - dfz + half) / DFC); if (gx >= 0 && gz >= 0 && gx < DFN && gz < DFN) { const c = gz * DFN + gx; DF[c] = 0; DY[c] += lerp(p.dy[k], p.dy[k + 1], j / m); DYn[c]++; } }
       if (!near || segDist(px, pz, x1, z1, x2, z2) > RPR) continue;
       const m2 = Math.max(1, Math.ceil(p.sl[k] / 5));
       for (let j = 0; j < m2; j++) {
@@ -690,11 +694,19 @@ function rebuildRoadFields() {
     }
   }
   const D1 = DFC, D2 = DFC * 1.4142;
-  for (let z = 0; z < DFN; z++) for (let x = 0; x < DFN; x++) { const i = z * DFN + x; let d = DF[i];
-    if (x > 0) d = Math.min(d, DF[i - 1] + D1); if (z > 0) { d = Math.min(d, DF[i - DFN] + D1); if (x > 0) d = Math.min(d, DF[i - DFN - 1] + D2); if (x < DFN - 1) d = Math.min(d, DF[i - DFN + 1] + D2); } DF[i] = d; }
-  for (let z = DFN - 1; z >= 0; z--) for (let x = DFN - 1; x >= 0; x--) { const i = z * DFN + x; let d = DF[i];
-    if (x < DFN - 1) d = Math.min(d, DF[i + 1] + D1); if (z < DFN - 1) { d = Math.min(d, DF[i + DFN] + D1); if (x < DFN - 1) d = Math.min(d, DF[i + DFN + 1] + D2); if (x > 0) d = Math.min(d, DF[i + DFN - 1] + D2); } DF[i] = d; }
-  dfReady = true; buscarExplanadas();
+  for (let i = 0; i < DFN * DFN; i++) if (DYn[i] > 1) DY[i] /= DYn[i];
+  const paso = (i, j, c) => { const d = DF[j] + c; if (d < DF[i]) { DF[i] = d; DY[i] = DY[j]; } };
+  for (let z = 0; z < DFN; z++) for (let x = 0; x < DFN; x++) { const i = z * DFN + x; if (x > 0) paso(i, i - 1, D1); if (z > 0) { paso(i, i - DFN, D1); if (x > 0) paso(i, i - DFN - 1, D2); if (x < DFN - 1) paso(i, i - DFN + 1, D2); } }
+  for (let z = DFN - 1; z >= 0; z--) for (let x = DFN - 1; x >= 0; x--) { const i = z * DFN + x; if (x < DFN - 1) paso(i, i + 1, D1); if (z < DFN - 1) { paso(i, i + DFN, D1); if (x < DFN - 1) paso(i, i + DFN + 1, D2); if (x > 0) paso(i, i + DFN - 1, D2); } }
+  for (let q = 0; q < 6; q++) { // sin saltos a mitad de camino entre dos rutas
+    DY2.set(DY); for (let z = 1; z < DFN - 1; z++) for (let x = 1; x < DFN - 1; x++) { const i = z * DFN + x, f = DF[i] < 50 ? 0.25 : 1; DY2[i] = lerp(DY[i], (DY[i] * 2 + DY[i - 1] + DY[i + 1] + DY[i - DFN] + DY[i + DFN]) / 6, f); } [DY, DY2] = [DY2, DY];
+  }
+  dfReady = true; buscarExplanadas(); buscarCiudades();
+}
+function dySample(x, z) { // desplazamiento del terreno, que se apaga lejos de la ruta: cuanto más grande, más tendida la ladera
+  const half = DFN * DFC / 2, fx = (x - dfx + half) / DFC - 0.5, fz = (z - dfz + half) / DFC - 0.5; if (!dfReady || fx < 0 || fz < 0 || fx >= DFN - 1 || fz >= DFN - 1) return 0;
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, o = j * DFN + i, y = (DY[o] * (1 - u) + DY[o + 1] * u) * (1 - v) + (DY[o + DFN] * (1 - u) + DY[o + DFN + 1] * u) * v; if (Math.abs(y) < 0.05) return 0;
+  const d = (DF[o] * (1 - u) + DF[o + 1] * u) * (1 - v) + (DF[o + DFN] * (1 - u) + DF[o + DFN + 1] * u) * v; return y * (1 - smooth(40, 200 + 3 * Math.abs(y), d));
 }
 function dfSample(x, z) {
   const half = DFN * DFC / 2, fx = (x - dfx + half) / DFC - 0.5, fz = (z - dfz + half) / DFC - 0.5;
@@ -715,7 +727,26 @@ function nearRoad(x, z) { // punto de ruta más cercano. La altura es un promedi
   NR.d = Math.sqrt(bd); if (best >= 0) { NR.y = sy / sw; NR.bajo = Math.min(NR.y, bajo); } return best;
 }
 /* altura del terreno. cell = tamaño de celda del nivel que la pide (8 = detalle máximo) */
-const TI = { zc: 0, h: 0, d: 0, mt: 0, snow: -9, water: 0, hw: 5, cls: -1, ry: 0, onRoad: false };
+const TI = { zc: 0, h: 0, d: 0, mt: 0, snow: -9, water: 0, hw: 5, cls: -1, ry: 0, onRoad: false, urb: 0, cua: 0 };
+/* ciudades: una cuadrícula de manzanas de CIU.P metros, alineada con la ruta que pasa por el centro (que hace de avenida, en y = 0).
+   El dibujo del suelo (calles, veredas, sendas) lo hace sueloReal con las mismas medidas */
+const CIU = { P: 112, a: null, x: 0, z: 0, c: 1, s: 0, l: [] };
+function buscarCiudades() {
+  const lat = curLat(), lon = curLon(), CK = Math.sqrt(WK); CIU.l = nearPlaces(lat, lon, WK > 5 ? 2 : 1).map(c => ({ c, x: LX(c.lon), z: LZ(c.lat), r: c.r * CK / WK, pop: c.pop })).filter(q => Math.hypot(q.x - px, q.z - pz) < q.r + 3500);
+  let m = null, bv = 0; for (const q of CIU.l) { const f = (1.25 - Math.hypot(q.x - px, q.z - pz) / (q.r + 1500)) * Math.sqrt(q.pop + 20) * (q.c === CIU.a ? 1.6 : 1); if (f > bv) { bv = f; m = q; } }
+  if (!m) { CIU.a = null; REAL.URB.value.z = 0; return; } CIU.a = m.c; const sn = snapToNetwork(m.c.lat, m.c.lon); let tx = 1, tz = 0; CIU.x = m.x; CIU.z = m.z;
+  if (sn) { const { e, k } = sn, a = Math.max(0, k - 1), b = Math.min(e.nseg, k + 1); tx = LX(e.lon[b]) - LX(e.lon[a]); tz = LZ(e.lat[b]) - LZ(e.lat[a]); const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; if (Math.hypot(LX(e.lon[k]) - m.x, LZ(e.lat[k]) - m.z) < m.r) { CIU.x = LX(e.lon[k]); CIU.z = LZ(e.lat[k]); } }
+  CIU.c = tx; CIU.s = tz; REAL.CIU.value.set(CIU.x, CIU.z, tx, tz); REAL.URB.value.set(m.x, m.z, urbEn(m.x, m.z) > 0 ? m.r : 0, smooth(60, 700, m.pop));
+}
+const medioAncho = k => k === 0 ? 13 : k % 4 === 0 ? 10 : 7, esPlaza = (i, j) => ((i * 7 + j * 13) % 19 + 19) % 19 === 0;
+const VER = 4; // ancho de vereda
+function urbEn(x, z) { let f = 0; for (const q of CIU.l) { const g = 1 - Math.hypot(x - q.x, z - q.z) / q.r; if (g > f) f = g; } return f && WK === 1 && zonaAt(lat0 - z / MLATK, lon0 + x / kx) > 0 ? 0 : f; }
+/* qué hay en ese punto de la cuadrícula: 0 calle, 1 vereda, 2 manzana, 3 plaza */
+function enCuadra(x, z) {
+  const dx = x - CIU.x, dz = z - CIU.z, u = dx * CIU.c + dz * CIU.s, w = -dx * CIU.s + dz * CIU.c, P = CIU.P, i = Math.round(u / P), j = Math.round(w / P), m = Math.min(Math.abs(u - i * P) - medioAncho(i), Math.abs(w - j * P) - medioAncho(j));
+  return m < 0 ? 0 : m < VER ? 1 : esPlaza(Math.floor(u / P), Math.floor(w / P)) ? 3 : 2;
+}
+
 /* explanadas: el suelo se nivela en cada parador, siguiendo la pendiente de la ruta. En coordenadas del parador, u va a lo largo de la ruta y w se aleja de ella */
 const EXPL = [], EX = { u: 25, w0: -24.5, w1: 21 };
 function buscarExplanadas() {
@@ -727,7 +758,7 @@ function buscarExplanadas() {
 }
 function terrainH(x, z, cell) {
   bpAt(x, z); noisePos(x, z);
-  const real = ELEV.on, h0 = real ? elevGame(x, z) : h0At(); TI.water = waterLevel(); TI.cls = -1; TI.onRoad = false; TI.pl = 0;
+  const real = ELEV.on, h0 = real ? elevGame(x, z) : h0At(); TI.water = waterLevel(); TI.cls = -1; TI.onRoad = false; TI.pl = 0; TI.urb = CIU.l.length ? urbEn(x, z) : 0;
   const zw = real ? ZONA.w : 0, zc = zw > 0.5 ? (ZONA.c === 80 && h0 > -0.6 && h0 < 4 ? 60 : ZONA.c) : 0, zs = ZSUELO[zc]; TI.zc = zc;
   if (zs) for (let k = 0; k < 7; k++) TB[3 + k] = zs[k];
   let d = dfSample(x, z), rp = -1;
@@ -745,13 +776,15 @@ function terrainH(x, z, cell) {
   }
   TI.snow = real ? (h0 * WK / EXK() + mt * 0.8 - snowElev()) / 350 : (mt - snowLine()) / 70;
   if (zc === 70) TI.snow = Math.max(TI.snow, 0.9);
-  let h = h0 + mt;
+  let h = h0 + mt; const sube = dySample(x, z);
+  if (sube) { const w = TI.water, seco = h > w + 0.5; h += sube; if (seco) h = Math.max(h, w + 0.8); else if (sube > 0 && d > 60) h = Math.min(h, Math.max(h - sube, w - 0.5)); } // ni inventa lagunas ni seca el mar
   if (cell <= 24) h += (n3(NPx / 95 + 5, NPy / 95, NPz / 95) * 1.7 + n3(NPx / 30, NPy / 30 + 9, NPz / 30) * 0.5) * smooth(5, 50, d - hw) * (1 - 0.7 * zw);
   let fin = hw + (WK > 1 ? 56 : 28); // talud: más largo a escala reducida, donde el relieve es más abrupto
   let sinTalud = 1;
   if (HIT) { const q = Math.hypot(x - HIT.cx, z - HIT.cz), H_ = HIT.h; if (q < HIT.r2) {
     const k = 1 - smooth(HIT.r1, HIT.r2, q); h = lerp(h, H_.puente ? -16 : HIT.y - (H_.hondo || 0), k); mt *= 1 - k; TB[8] *= 1 - k; TI.snow = lerp(TI.snow, H_.sal ? 2 : -3, k); if (H_.puente) sinTalud = smooth(HIT.r1 * 0.8, HIT.r1, q);
     if (H_.tierra) for (let c = 0; c < 3; c++) TB[5 + c] = lerp(TB[5 + c], H_.tierra[c], k); } }
+  if (TI.urb > 0) { const k = smooth(0.03, 0.12, TI.urb), q = k > 0.3 ? enCuadra(x, z) : 2; TB[3] = q === 3 ? 0.9 : TB[3] * (1 - k); TB[4] = q === 3 ? 0.12 : TB[4] * (1 - k); TB[8] *= 1 - k; TI.cua = q; }
   for (const q of EXPL) {
     const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz > 9000) continue; const u = dx * q.tx + dz * q.tz, w = -dx * q.tz + dz * q.tx, fu = Math.abs(u) - EX.u, fw = Math.max(EX.w0 - w, w - EX.w1), a = Math.hypot(Math.max(0, fu), Math.max(0, fw)), k = 1 - smooth(10, WK > 1 ? 46 : 38, a); if (k <= 0) continue;
     const y = q.y + q.g * clamp(u, -40, 40); h = lerp(h, y - 0.4, k); mt *= 1 - k; TB[8] *= 1 - k; fin = lerp(fin, hw + 28, k);
@@ -773,11 +806,11 @@ const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughnes
 const C_ROCK = new THREE.Color(0x6a645b), C_SNOW = new THREE.Color(0xe6ecf1), C_SAND = new THREE.Color(0x7c7566), C_DIRT = new THREE.Color(0x655c4c), C_ALP = new THREE.Color(0x5f6440), C_BED = new THREE.Color(0x2c3a36);
 REAL.sueloReal(terrainMat);
 const LV = [8, 24, 72, 216].map((cell, idx) => {
-  const n = TN, nv = (n + 1) * (n + 1), geo = new THREE.BufferGeometry(), peso = new Float32Array(nv * 4), pos = new Float32Array(nv * 3), col = new Float32Array(nv * 3), index = [];
+  const n = TN, nv = (n + 1) * (n + 1), geo = new THREE.BufferGeometry(), peso = new Float32Array(nv * 4), urb = new Float32Array(nv), pos = new Float32Array(nv * 3), col = new Float32Array(nv * 3), index = [];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; index.push(a, c, b, b, c, d); }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('peso', new THREE.BufferAttribute(peso, 4)); geo.setIndex(index);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setAttribute('peso', new THREE.BufferAttribute(peso, 4)); geo.setAttribute('urb', new THREE.BufferAttribute(urb, 1)); geo.setIndex(index);
   const mesh = new THREE.Mesh(geo, terrainMat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = idx * 0.01; scene.add(mesh);
-  return { idx, cell, n, half: n * cell / 2, geo, pos, col, peso, mesh, cx: 1e9, cz: 1e9, H: new Float32Array(nv), A: new Float32Array(nv * 10) };
+  return { idx, cell, n, half: n * cell / 2, geo, pos, col, peso, urb, mesh, cx: 1e9, cz: 1e9, H: new Float32Array(nv), A: new Float32Array(nv * 10) };
 });
 function snapOf(L) { return 2 * L.cell; }
 function buildLevel(L) {
@@ -785,7 +818,7 @@ function buildLevel(L) {
   const H = L.H, A = L.A, pos = L.pos, col = L.col, snow = snowLine();
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
     const x = cx + (i - n / 2) * c, z = cz + (j - n / 2) * c, o = j * n1 + i;
-    H[o] = terrainH(x, z, c); const a = o * 10; A[a + 8] = TB[8]; A[a + 9] = TB[3]; A[a] = TI.d; A[a + 1] = TI.snow; A[a + 2] = TI.water; A[a + 3] = TI.cls; A[a + 4] = TI.hw; A[a + 5] = TB[5]; A[a + 6] = TB[6]; A[a + 7] = TB[7];
+    H[o] = terrainH(x, z, c); L.urb[o] = TI.urb; const a = o * 10; A[a + 8] = TB[8]; A[a + 9] = TB[3]; A[a] = TI.d; A[a + 1] = TI.snow; A[a + 2] = TI.water; A[a + 3] = TI.cls; A[a + 4] = TI.hw; A[a + 5] = TB[5]; A[a + 6] = TB[6]; A[a + 7] = TB[7];
   }
   const F = L.idx > 0 ? LV[L.idx - 1] : null, sink = F ? F.half - (snapOf(L) + snapOf(F)) / 2 - c : -1;
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
@@ -803,7 +836,7 @@ function buildLevel(L) {
     let y = h - 0.4 * L.idx; if (F && Math.abs(x - cx) < sink && Math.abs(z - cz) < sink) y -= 3000; // bien abajo: en un valle angosto, un triángulo de 216 m apenas hundido asoma sobre la ruta
     pos[o * 3] = x; pos[o * 3 + 1] = y; pos[o * 3 + 2] = z; col[o * 3] = r; col[o * 3 + 1] = g; col[o * 3 + 2] = b;
   }
-  L.geo.attributes.position.needsUpdate = true; L.geo.attributes.color.needsUpdate = L.geo.attributes.peso.needsUpdate = true; L.geo.computeVertexNormals();
+  L.geo.attributes.position.needsUpdate = true; L.geo.attributes.color.needsUpdate = L.geo.attributes.peso.needsUpdate = L.geo.attributes.urb.needsUpdate = true; L.geo.computeVertexNormals();
 }
 let terrainForce = true;
 function terrainReset() { terrainForce = true; for (const L of LV) L.cx = 1e9; grassReset(); bosque.reset(); }
@@ -896,7 +929,7 @@ function grassCell(i, j, slot) {
   }
   for (let k = 0; k < PIPER; k++) {
     const x = (i + hash(i, j, k * 2 + 4001)) * GRC, z = (j + hash(i, j, k * 2 + 4002)) * GRC, idx = slot * PIPER + k, h = groundY(x, z), f = TI.d - TI.hw, q = hash(i, j, k + 4500);
-    if (TI.pl > 0 || q > (f < 0.05 ? 0 : f < 3.6 ? 1 - 0.18 * f : 0.05) || TI.snow > 0 || h < TI.water) { M4g.makeScale(0, 0, 0); piedrasQ.setMatrixAt(idx, M4g); continue; }
+    if (TI.pl > 0 || TI.urb > 0.08 || q > (f < 0.05 ? 0 : f < 3.6 ? 1 - 0.18 * f : 0.05) || TI.snow > 0 || h < TI.water) { M4g.makeScale(0, 0, 0); piedrasQ.setMatrixAt(idx, M4g); continue; }
     const t = hash(i, j, k + 4700), s = f < 1.2 ? 0.02 + 0.045 * t * t : 0.03 + 0.15 * t * t * t; Qg.setFromAxisAngle(UPg, t * 40); M4g.compose(Vg.set(x, h + s * 0.15, z), Qg, Sg.set(s, s, s * (0.7 + 0.5 * q))); piedrasQ.setMatrixAt(idx, M4g);
     const l = 0.17 + 0.2 * hash(i, j, k + 4900); piedrasQ.setColorAt(idx, GCOLR.setRGB(l * 1.06, l, l * 0.9));
   }
@@ -929,9 +962,9 @@ function sembrar(i, j, q, o) {
   for (let k = 0; k < q.por; k++) {
     const x = (i + hash(i, j, q.semilla + k * 2)) * q.celda, z = (j + hash(i, j, q.semilla + k * 2 + 1)) * q.celda; if (dfSample(x, z) < 12) continue;
     const h = terrainH(x, z, 8), claro = TI.zc ? 1 : smooth(-0.25, 0.25, n3(NPx / 340, NPy / 340, NPz / 340)); // claros en el bosque
-    if (hash(i, j, q.semilla + k + 5000) >= TB[8] * claro * (TI.zc ? 1 : urb) || h < TI.water + 0.8 || TI.snow > -0.4 || TI.d < TI.hw + 6.5 || TI.zc && WK === 1 && ZONA.d.ocup.has(ocupKey(lon0 + x / kx, lat0 - z / MLATK))) continue;
-    const t = hash(i, j, q.semilla + k + 7000), con = hash(i, j, q.semilla + k + 9000) < TB[9] ? 1 : 0, n = o + k * 4;
-    const alto = (con ? 12 : 9) * (0.6 + 0.75 * t); if (Math.hypot(terrainH(x + 5, z, 8) - h, terrainH(x, z + 5, 8) - h) > 4.6) continue; // en paredes de roca no crece nada
+    const enU = TI.urb > 0.05; if (enU) { const c = enCuadra(x, z); if (c !== 1 && c !== 3 || hash(i, j, q.semilla + k + 5000) > (c === 1 ? 0.55 : 0.2) || TI.pl > 0 || HIT && Math.hypot(x - HIT.cx, z - HIT.cz) < HIT.r1) continue; } else if (hash(i, j, q.semilla + k + 5000) >= TB[8] * claro * (TI.zc ? 1 : urb)) continue; if ( h < TI.water + 0.8 || TI.snow > -0.4 || TI.d < TI.hw + 6.5 || TI.zc && WK === 1 && ZONA.d.ocup.has(ocupKey(lon0 + x / kx, lat0 - z / MLATK))) continue;
+    const t = hash(i, j, q.semilla + k + 7000), con = !enU && hash(i, j, q.semilla + k + 9000) < TB[9] ? 1 : 0, n = o + k * 4;
+    const alto = (enU ? 6.5 : con ? 12 : 9) * (0.6 + 0.75 * t); if (Math.hypot(terrainH(x + 5, z, 8) - h, terrainH(x, z + 5, 8) - h) > 4.6) continue; // en paredes de roca no crece nada
     A[n] = x; A[n + 1] = h - (con ? 0.02 : 0.12) * alto - 0.1; A[n + 2] = z; A[n + 3] = alto; /* el tronco pelado queda más corto */ B_[n] = t * 60; B_[n + 1] = con; B_[n + 2] = 0.8 + 0.45 * hash(i, j, q.semilla + k + 11000);
   }
 }
@@ -940,6 +973,31 @@ const bosque = new REAL.Bosque(scene, isMobile ? [[60, 8, 14, 1], [220, 10, 60, 
 /* ---------- piezas de ruta ---------- */
 const pieces = new Map();
 const pkey = (eid, i) => eid * 512 + i;
+/* perfil de la ruta: los datos de altura dan subidas de hasta 90 %, porque el trazado simplificado cruza laderas por donde la ruta real va en zigzag.
+   Se limita la pendiente: en cada punto, promedio entre la envolvente de arriba y la de abajo con esa pendiente máxima. El terreno acompaña (ver DY) */
+const PASO = 20, VENT = 280, pendMax = () => WK > 1 ? 0.12 : 0.09; let perfV = 0; const cruceY = new Map();
+function ejeRuta(e, s) { // punto de la ruta dibujada, que entre dos datos va en curva y no en línea recta
+  let j = 0, b = e.nseg; while (b - j > 1) { const m = (j + b) >> 1; if (e.cum[m] <= s) j = m; else b = m; }
+  const X = k => LX(e.lon[clamp(k, 0, e.nseg)]), Z = k => LZ(e.lat[clamp(k, 0, e.nseg)]), x1 = X(j), z1 = Z(j), x2 = X(j + 1), z2 = Z(j + 1), L = Math.max(1, Math.hypot(x2 - x1, z2 - z1));
+  const dir = k => { let ax = X(k) - X(k - 1), az = Z(k) - Z(k - 1), bx = X(k + 1) - X(k), bz = Z(k + 1) - Z(k); const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz); if (la > 0.5) { ax /= la; az /= la; } else ax = az = 0; if (lb > 0.5) { bx /= lb; bz /= lb; } else bx = bz = 0; const dx = ax + bx, dz = az + bz, l = Math.hypot(dx, dz); return l < 0.3 ? [x2 - x1, z2 - z1] : [dx / l * L, dz / l * L]; };
+  const t = clamp((s - e.cum[j]) / (e.cum[j + 1] - e.cum[j] || 1), 0, 1), a = dir(j), c = dir(j + 1), t2 = t * t, t3 = t2 * t, A = 2 * t3 - 3 * t2 + 1, B = t3 - 2 * t2 + t, D = t3 - t2;
+  return [A * x1 + B * a[0] + (1 - A) * x2 + D * c[0], A * z1 + B * a[1] + (1 - A) * z2 + D * c[1]];
+}
+function alturaCruce(n) { // todas las rutas que llegan a un cruce usan la misma altura, promediada alrededor
+  let y = cruceY.get(n); if (y !== undefined) return y; const x = LX(nodeLon[n]), z = LZ(nodeLat[n]); y = roadYAt(x, z) * 2; let w = 2;
+  for (const R of [60, 140]) for (let k = 0; k < 8; k++) { y += roadYAt(x + Math.cos(k * 0.7854) * R, z + Math.sin(k * 0.7854) * R); w++; } cruceY.set(n, y /= w); return y;
+}
+function perfil(e, m) { // altura de la ruta a m metros de juego del comienzo de la arista
+  const len = e.len / WK, N = Math.ceil(len / PASO), g = pendMax(); if (!e.pf || e.pf.v !== perfV) e.pf = { v: perfV, r: new Map(), y: new Map() };
+  const raw = k => { let y = e.pf.r.get(k); if (y === undefined) { const o = ejeRuta(e, Math.min(k * PASO, len) * WK); e.pf.r.set(k, y = roadYAt(o[0], o[1])); } return y; };
+  const en = k => {
+    let y = e.pf.y.get(k); if (y !== undefined) return y; const s = Math.min(k * PASO, len), ya = alturaCruce(e.a), yb = alturaCruce(e.b);
+    if (Math.abs(ya - yb) >= g * len) y = lerp(ya, yb, s / len); // tramo corto entre dos cruces: pendiente pareja
+    else { let up = -1e9, lo = 1e9; for (let j = Math.max(0, k - VENT), f = Math.min(N, k + VENT); j <= f; j++) { const h = raw(j), d = g * PASO * Math.abs(j - k); if (h - d > up) up = h - d; if (h + d < lo) lo = h + d; } y = clamp((up + lo) / 2, Math.max(ya - g * s, yb - g * (len - s)), Math.min(ya + g * s, yb + g * (len - s))); }
+    e.pf.y.set(k, y); return y;
+  };
+  const u = clamp(m, 0, len) / PASO, k = Math.min(Math.floor(u), N - 1); return lerp(en(k), en(k + 1), clamp((clamp(m, 0, len) - k * PASO) / (Math.min((k + 1) * PASO, len) - k * PASO || 1), 0, 1));
+}
 function buildPiece(e, i) {
   const X = k => LX(e.lon[clamp(k, 0, e.nseg)]), Z = k => LZ(e.lat[clamp(k, 0, e.nseg)]);
   const x1 = X(i), z1 = Z(i), x2 = X(i + 1), z2 = Z(i + 1);
@@ -954,26 +1012,19 @@ function buildPiece(e, i) {
     return [dx * L, dz * L];
   };
   const t1 = dirAt(i), t2 = dirAt(i + 1);
-  const enCurva = s => { // punto de la ruta dibujada, que entre dos datos va en curva y no en línea recta
-    let j = i; while (j > 0 && s < e.cum[j]) j--; while (j < e.nseg - 1 && s > e.cum[j + 1]) j++;
-    const t = clamp((s - e.cum[j]) / (e.cum[j + 1] - e.cum[j] || 1), 0, 1), q = Math.max(1, Math.hypot(X(j + 1) - X(j), Z(j + 1) - Z(j))) / L, a = dirAt(j), b = dirAt(j + 1), t2 = t * t, t3 = t2 * t, A = 2 * t3 - 3 * t2 + 1, B = (t3 - 2 * t2 + t) * q, C = 3 * t2 - 2 * t3, D = (t3 - t2) * q;
-    return [A * X(j) + B * a[0] + C * X(j + 1) + D * b[0], A * Z(j) + B * a[1] + C * Z(j + 1) + D * b[1]];
-  };
-  const llanos = paradores(e).filter(s => s > e.cum[i] - 260 * WK && s < e.cum[i + 1] + 260 * WK).map(s => { const Y = d => { const o = enCurva(s + d * WK); return roadYAt(o[0], o[1]); }; const P = d => (2 * Y(d) + Y(d - 14) + Y(d + 14)) / 4, a = P(-40), b = P(40); return { m: s / WK, y: (a + b) / 2, a, b }; }); // frente a un parador la ruta va a nivel
+  const llanos = paradores(e).filter(s => s > e.cum[i] - 260 * WK && s < e.cum[i + 1] + 260 * WK).map(s => { const Y = d => perfil(e, s / WK + d), P = d => (2 * Y(d) + Y(d - 14) + Y(d + 14)) / 4, a = P(-40), b = P(40); return { m: s / WK, y: (a + b) / 2, a, b }; }); // frente a un parador la ruta va a nivel
   const n = clamp(Math.ceil(L / 30), 2, 420);
-  const xs = new Float32Array(n + 1), zs = new Float32Array(n + 1), ys = new Float32Array(n + 1), sl = new Float32Array(n);
+  const xs = new Float32Array(n + 1), zs = new Float32Array(n + 1), ys = new Float32Array(n + 1), dy = new Float32Array(n + 1), sl = new Float32Array(n); // dy: cuánto se aparta la ruta del relieve de los datos
   for (let k = 0; k <= n; k++) {
     const t = k / n, t2_ = t * t, t3 = t2_ * t;
     const h00 = 2 * t3 - 3 * t2_ + 1, h10 = t3 - 2 * t2_ + t, h01 = -2 * t3 + 3 * t2_, h11 = t3 - t2_;
     xs[k] = h00 * x1 + h10 * t1[0] + h01 * x2 + h11 * t2[0];
     zs[k] = h00 * z1 + h10 * t1[1] + h01 * z2 + h11 * t2[1];
     // perfil suavizado a lo largo de la ruta; en las puntas de la arista no, para que los cruces queden a la misma altura
-    const m = lerp(e.cum[i], e.cum[i + 1], t) / WK, f = clamp(Math.min(m, e.len / WK - m) / 90, 0, 1); let y = roadYAt(xs[k], zs[k]), w = 1;
-    if (f > 0) {
-      const tx = lerp(t1[0], t2[0], t), tz = lerp(t1[1], t2[1], t), l = Math.hypot(tx, tz) || 1, denso = WK > 1 && e.lon0;
-      for (const d of WK > 1 ? [12, 25, 40, 58, 80] : [14, 28]) for (const g of [d * f, -d * f]) { const q = 1 - d / (WK > 1 ? 95 : 42); let x = xs[k] + tx / l * g, z = zs[k] + tz / l * g; if (denso) { const o = puntoEn(e, (m + g) * WK); x = LX(o.lon); z = LZ(o.lat); } y += q * roadYAt(x, z); w += q; }
-    }
+    const m = lerp(e.cum[i], e.cum[i + 1], t) / WK, f = clamp(Math.min(m, e.len / WK - m) / 90, 0, 1); let y = perfil(e, m), w = 1;
+    if (f > 0) for (const d of WK > 1 ? [12, 25, 40, 58] : [14, 28]) for (const g of [d * f, -d * f]) { const q = 1 - d / (WK > 1 ? 70 : 42); y += q * perfil(e, m + g); w += q; }
     ys[k] = y / w; for (const q of llanos) { const D = m - q.m, a = Math.abs(D); if (a < 260) ys[k] = lerp(q.y, ys[k] + (q.y - (D > 0 ? q.b : q.a)) * (1 - smooth(40, 260, a)), smooth(34, 48, a)); }
+    ys[k] = yHito(xs[k], zs[k], ys[k]); dy[k] = ys[k] - roadYAt(xs[k], zs[k]);
   }
   const w = ROADW[e.cls] / 2, pos = new Float32Array((n + 1) * 6), uv = new Float32Array((n + 1) * 4), nor = new Float32Array((n + 1) * 6), idx = [];
   let dist = 0, minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
@@ -1000,7 +1051,7 @@ function buildPiece(e, i) {
       if (k < n) for (const o of [0, 2]) { const a = 4 * k + o; bi.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
     }
     const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(bn, 3)); bg.setAttribute('uv', new THREE.BufferAttribute(bu, 2)); bg.setIndex(bi);
-    const b = new THREE.Mesh(bg, banqMat); b.renderOrder = 0.9; b.receiveShadow = true; mesh.add(b);
+    const med = n >> 1, b = new THREE.Mesh(bg, CIU.l.length && urbEn(xs[med], zs[med]) > 0.08 ? cordonMat : banqMat); b.renderOrder = 0.9; b.receiveShadow = true; mesh.add(b);
   }
   for (const q of [i === 0 ? 0 : -1, i === e.nseg - 1 ? n : -1]) if (q >= 0) { // disco de asfalto en las puntas: tapa la cuña que queda donde dos tramos se unen en ángulo
     const o = q ? q - 1 : 1, l = Math.hypot(xs[o] - xs[q], zs[o] - zs[q]) || 1, gx = (xs[o] - xs[q]) / l, gz = (zs[o] - zs[q]) / l, g = (ys[o] - ys[q]) / l, dp = [xs[q], ys[q], zs[q]], du = [0.36, dist], di = [];
@@ -1008,7 +1059,7 @@ function buildPiece(e, i) {
     const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dp, 3)); dg.setAttribute('normal', new THREE.Float32BufferAttribute(dp.map((_, k) => k % 3 === 1 ? 1 : 0), 3)); dg.setAttribute('uv', new THREE.Float32BufferAttribute(du, 2)); dg.setIndex(di);
     const m = new THREE.Mesh(dg, roadMat[e.cls]); m.renderOrder = 0.95; m.receiveShadow = true; mesh.add(m);
   }
-  return { e, i, n, xs, zs, ys, sl, mesh, minx, maxx, minz, maxz, len: dist };
+  return { e, i, n, xs, zs, ys, dy, sl, mesh, minx, maxx, minz, maxz, len: dist };
 }
 function segDist(x, z, x1, z1, x2, z2) {
   const ux = x2 - x1, uz = z2 - z1, l2 = ux * ux + uz * uz;
@@ -1044,7 +1095,7 @@ function updatePieces(force) {
   ensureTiles();
 }
 function quitarPieza(p) { scene.remove(p.mesh); p.mesh.traverse(o => o.geometry.dispose()); }
-function clearPieces() { for (const p of pieces.values()) { quitarPieza(p); } pieces.clear(); }
+function clearPieces() { for (const p of pieces.values()) { quitarPieza(p); } pieces.clear(); perfV++; cruceY.clear(); }
 
 /* punto más cercano de la red */
 function findNav(maxD) {
@@ -1211,8 +1262,8 @@ function costados() {
     for (const [paso, off, tipo] of [[50, hw + 1.5, 'mojon'], [48, hw + 8.5, 'poste']]) for (let k = Math.ceil(a / paso); k * paso < b; k++) {
       const u = (k * paso - a) / (b - a) * p.n, q = clamp(Math.floor(u), 0, p.n - 1), f = u - q, tx = (p.xs[q + 1] - p.xs[q]) / p.sl[q], tz = (p.zs[q + 1] - p.zs[q]) / p.sl[q], g = tipo === 'poste' ? 1 : k % 2 ? 1 : -1;
       const x = lerp(p.xs[q], p.xs[q + 1], f) - tz * off * g, z = lerp(p.zs[q], p.zs[q + 1], f) + tx * off * g; if (Math.hypot(x - px, z - pz) > 1000) continue;
-      if (tipo === 'poste' && hash(p.eid, Math.floor(k / 25), 77) < 0.35) continue;
-      const y = groundY(x, z); if (y < TI.water + 0.4 || TI.pl > 0 || TI.d < TI.hw + 1 || !libre(x, z, 1.2)) continue; // ni en la playa de un parador, ni en el agua, ni sobre otra ruta, ni dentro de una casa
+      if (tipo === 'poste' && hash(p.eid, Math.floor(k / 25), 77) < 0.35) continue; if (CIU.l.length && urbEn(p.xs[q], p.zs[q]) > 0.08) continue;
+      const y = groundY(x, z); if (y < TI.water + 0.4 || TI.pl > 0 || TI.urb > 0.08 || TI.d < TI.hw + 1 || !libre(x, z, 1.2)) continue; // ni en la playa de un parador, ni en el agua, ni sobre otra ruta, ni dentro de una casa
       if (ya[tipo].some(q => Math.hypot(q[0] - x, q[1] - z) < 24)) continue; ya[tipo].push([x, z]); // donde se juntan dos tramos no se repiten
       const n0 = inst[tipo].n; put(tipo, x, z, Math.atan2(-tx, -tz), 1, 1, 1, y); if (inst[tipo].n === n0) continue;
       if (tipo === 'poste') { P.set(p.eid + ':' + k, [x, y, z, -tz, tx]); if (Math.hypot(x - px, z - pz) < 600) solido({ x, z, r: 0.18 }, 1); }
@@ -1223,6 +1274,46 @@ function costados() {
     for (const s of [-1, 0, 1]) for (let i = 0; i < 8; i++) for (const t of [i / 8, (i + 1) / 8]) cab.push(lerp(A[0] + A[3] * s, B2[0] + B2[3] * s, t), lerp(A[1], B2[1], t) + 8.55 - 4 * 1.1 * t * (1 - t), lerp(A[2] + A[4] * s, B2[2] + B2[4] * s, t));
   }
   cables.geometry.dispose(); cables.geometry = new THREE.BufferGeometry(); cables.geometry.setAttribute('position', new THREE.Float32BufferAttribute(cab, 3)); cables.visible = cab.length > 0;
+}
+/* edificios de las ciudades: cada manzana se llena por el borde, pegados unos a otros y contra la vereda, con el centro libre */
+const CASAC = [0xe2dccb, 0xd8c9a4, 0xc9b89a, 0xcfcabd, 0xb9c0c0, 0xd9b79a, 0xb98a72, 0xe8e6de].map(c => new THREE.Color(c));
+function manzanas() {
+  if (!CIU.a) return; const P = CIU.P, R = isMobile ? 800 : 1250, c = CIU.c, s_ = CIU.s, rot = Math.atan2(-s_, c), ox = px - CIU.x, oz = pz - CIU.z, u0 = ox * c + oz * s_, w0 = -ox * s_ + oz * c;
+  const mundo = (u, w) => [CIU.x + u * c - w * s_, CIU.z + u * s_ + w * c], L = []; for (let i = Math.floor((u0 - R) / P); i <= Math.floor((u0 + R) / P); i++) for (let j = Math.floor((w0 - R) / P); j <= Math.floor((w0 + R) / P); j++) { const d = Math.hypot((i + 0.5) * P - u0, (j + 0.5) * P - w0); if (d < R) L.push([d, i, j]); }
+  L.sort((a, b) => a[0] - b[0]); const Y = new Float32Array(9);
+  for (const [dist, i, j] of L) {
+    const m = mundo((i + 0.5) * P, (j + 0.5) * P), f = urbEn(m[0], m[1]); if (f < 0.05 || esPlaza(i, j)) continue; const H = k => hash(i * 7 + 3, j * 5 + 1, k), pop = CIU.l.reduce((a, q) => Math.hypot(q.x - m[0], q.z - m[1]) < q.r && q.pop > a ? q.pop : a, 0);
+    const a0 = i * P + medioAncho(i) + VER, a1 = (i + 1) * P - medioAncho(i + 1) - VER, b0 = j * P + medioAncho(j) + VER, b1 = (j + 1) * P - medioAncho(j + 1) - VER, W = a1 - a0, D = b1 - b0; let mn = 1e9, mx = -1e9, agua = false;
+    for (let q = 0; q < 9; q++) { const g = mundo(a0 + W * (q % 3) / 2, b0 + D * Math.floor(q / 3) / 2); Y[q] = terrainH(g[0], g[1], 8); if (Y[q] < TI.water + 0.5) agua = true; mn = Math.min(mn, Y[q]); mx = Math.max(mx, Y[q]); } if (agua || mx - mn > 42) continue;
+    const suelo = (u, w) => { const x = clamp((u - a0) / W, 0, 1) * 2, z = clamp((w - b0) / D, 0, 1) * 2, p = Math.min(1, Math.floor(x)), q = Math.min(1, Math.floor(z)), k = q * 3 + p; return lerp(lerp(Y[k], Y[k + 1], x - p), lerp(Y[k + 3], Y[k + 4], x - p), z - q); };
+    const centro = smooth(0.3, 0.75, f) * smooth(60, 1500, pop), barrio = 5 + 6 * smooth(20, 500, pop), casas = f < 0.22 + 0.5 * (1 - smooth(30, 800, pop)), ralo = smooth(0.05, 0.25, f), lotes = []; let n = 0;
+    const fondo = casas ? 14 : 22 + 5 * H(1), fila = (largo, paso) => { const k = Math.max(1, Math.round(largo / paso)), q = []; let t = 0; for (let g = 0; g < k; g++) { const w = 0.7 + 0.6 * H(20 + n * 3 + g); q.push(w); t += w; } return q.map(w => w / t * largo); };
+    for (const lado of [0, 1]) { let u = a0; for (const w of fila(W, casas ? 13 : 21)) { lotes.push([u + w / 2, lado ? b1 - fondo / 2 : b0 + fondo / 2, w, fondo]); u += w; n++; } }
+    for (const lado of [0, 1]) { let u = b0 + fondo; for (const w of fila(D - 2 * fondo, casas ? 13 : 21)) { lotes.push([lado ? a1 - fondo / 2 : a0 + fondo / 2, u + w / 2, fondo, w]); u += w; n++; } }
+    lotes.forEach(([u, w, sx, sz], k) => {
+      if (H(100 + k) > 0.35 + 0.65 * ralo) return; const g = mundo(u, w), x = g[0], z = g[1];
+      if (HIT && Math.hypot(x - HIT.cx, z - HIT.cz) < (HIT.h.id === 'obelisco' ? 42 : Math.min(HIT.r1, 260)) || EXPL.some(q => Math.hypot(q.x - x, q.z - z) < 48)) return;
+      if (dfSample(x, z) < 130) for (const [a, b] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]) { const e = mundo(u + a * sx / 2, w + b * sz / 2), rp = nearRoad(e[0], e[1]); if (rp >= 0 && NR.d < RPw[rp] + 3.5) return; }
+      const eq = [suelo(u - sx / 2, w - sz / 2), suelo(u + sx / 2, w - sz / 2), suelo(u - sx / 2, w + sz / 2), suelo(u + sx / 2, w + sz / 2)], bajo = Math.min(...eq); if (Math.max(...eq) - bajo > 8) return; // en cuesta fuerte no se construye
+      const q = H(200 + k), id = Math.abs(i * 911 + j * 357 + k), y = suelo(u, w); let h = casas ? 3.4 + 3.4 * q * q : lerp(barrio * (0.7 + 0.6 * q), 21 + 17 * q, centro); if (centro > 0.55 && H(300 + k) < 0.09) h = 46 + 38 * q; if (h > 7 && h < 9.2) h = 9.2;
+      const ht = h + 0.5 + 0.07 * Math.max(sx, sz), base = y - 0.5 - 0.07 * Math.max(sx, sz) + 0.3;
+      if (h < 9) { // casa o local bajo
+        const t = h < 5 ? 'c1' : 'c2', mm = inst[t]; if (mm.n >= mm.cap) return; const jar = casas ? 0.86 : 1; put(t, x, z, rot, sx * jar, ht, sz * jar, base); mm.mesh.setColorAt(mm.n - 1, CASAC[Math.floor(H(400 + k) * CASAC.length)]);
+        if (casas && dist < 900) dosAguas(x, z, rot, sx * jar, sz * jar, y + 0.3 + h, 0.3, 0.6, id, CASAC[Math.floor(H(400 + k) * CASAC.length)]);
+      } else { const t = 'b' + Math.floor(H(400 + k) * 6); if (inst[t].n >= inst[t].cap) return; put(t, x, z, rot, sx, ht, sz, base); if (dist < 700) volumenes(t, x, z, rot, sx, sz, y + 0.3, h, id); else put('cornisa', x, z, rot, sx + 0.3, 0.3, sz + 0.3, y + 0.3 + h - 0.1); }
+      if (bajo < base + 0.4) zocalo(x, z, rot, sx, sz, base, bajo - 0.6);
+    });
+  }
+  // faroles: cada 28 m en las dos veredas de cada calle. farolLuz (real.js) dibuja la luz en el piso con estas mismas medidas
+  for (const [dist, i, j] of L) {
+    if (dist > 480) break; const e = [i * P + medioAncho(i) + 0.6, (i + 1) * P - medioAncho(i + 1) - 0.6, j * P + medioAncho(j) + 0.6, (j + 1) * P - medioAncho(j + 1) - 0.6];
+    for (let l = 0; l < 4; l++) for (let k = 0; k < 4; k++) {
+      const t = k * 28 + 14, u = l < 2 ? e[l] : i * P + t, w = l < 2 ? j * P + t : e[l]; if (l > 1 && (u < e[0] + 6 || u > e[1] - 6)) continue; if (u < e[0] || u > e[1] || w < e[2] || w > e[3]) continue; const [x, z] = mundo(u, w); if (urbEn(x, z) < 0.08) continue;
+      const rp = nearRoad(x, z); if (rp >= 0 && NR.d < RPw[rp] + 1.6 || EXPL.some(q => Math.hypot(q.x - x, q.z - z) < 40) || HIT && Math.hypot(x - HIT.cx, z - HIT.cz) < 20) continue;
+      put('farol', x, z, rot + [Math.PI, 0, Math.PI / 2, -Math.PI / 2][l], 1, 1, 1); solido({ x, z, r: 0.14 }, 1);
+    }
+  }
+  for (const k of ['techo', 'gablete', 'c1', 'c2']) if (inst[k].mesh.instanceColor) inst[k].mesh.instanceColor.needsUpdate = true;
 }
 /* piso de los paradores: una grilla apoyada en groundY, así el auto pisa justo lo que se ve */
 const QP = new THREE.Quaternion(); let playaMesh = null;
@@ -1261,7 +1352,7 @@ function buildProps() {
   }
   playas();
   if (HIT) { // alrededor del hito no hay casas ni árboles, y el monumento se choca
-    const R = Math.min(HIT.r1, 260); for (let a = -R; a <= R; a += 14) for (let b = -R; b <= R; b += 14) if (a * a + b * b < R * R) mask.add(mk(HIT.cx + a, HIT.cz + b));
+    const R = Math.min(HIT.r1, HIT.h.id === 'obelisco' ? 40 : 260); for (let a = -R; a <= R; a += 14) for (let b = -R; b <= R; b += 14) if (a * a + b * b < R * R) mask.add(mk(HIT.cx + a, HIT.cz + b));
     const L = { obelisco: 5.6, mitad: 9.2, sol: 111, mano: 2.6, polar: 2.8 }[HIT.h.id]; if (L) solido({ x: HIT.cx, z: HIT.cz, c: HIT.ox, s: -HIT.oz, hx: HIT.h.id === 'polar' ? 0.3 : L, hz: L }, L * 1.5);
   }
   buildZona(mask, mk);
@@ -1285,19 +1376,9 @@ function buildProps() {
       }
       if (WK === 1) continue;
     }
-    if (city) {
-      const nb = Math.floor(cf * 9 + hash(cx, cy, 7) * 2);
-      for (let k = 0; k < nb; k++) {
-        const big = city.pop > 400 && cf > 0.6, hh = big ? 12 + hash(cx, cy, k + 90) * 50 : 3.5 + hash(cx, cy, k + 90) * (city.pop > 60 ? 9 : 4);
-        const bw = 9 + hash(cx, cy, k + 60) * 12, bd = 9 + hash(cx, cy, k + 70) * 12, br = Math.floor(hash(cx, cy, k + 50) * 4) * Math.PI / 2 + 0.2; let x, z, ap = null;
-        for (let q = 0; q < 14 && !ap; q++) { x = x0 + hash(cx, cy, k * 3 + 11 + q * 977) * wX; z = z0 - hash(cx, cy, k * 3 + 12 + q * 977) * wZ; if (!mask.has(mk(x, z)) && libre(x, z, Math.max(bw, bd) * 0.6)) ap = apoyo(x, z, br, bw, bd, 3, 4); }
-        if (!ap) continue; const by = ap.y; // busca un lugar plano y seco dentro de la celda
-        put('b' + Math.floor(hash(cx, cy, k + 80) * 6), x, z, br, bw, hh, bd, by - 0.8); zocalo(x, z, br, bw, bd, by - 0.8, ap.mn); volumenes('b' + Math.floor(hash(cx, cy, k + 80) * 6), x, z, br, bw, bd, by - 0.8 + 0.5 + 0.07 * Math.max(bw, bd), hh - 0.5 - 0.07 * Math.max(bw, bd), cx * 31 + cy * 7 + k);
-      }
-    }
     if (!(ELEV.on && zonaAt(clat, clon) === 1)) for (let pi = 0; pi < b.props.length; pi++) {
       if (b.props[pi][0] === 'conifer' || b.props[pi][0] === 'broadleaf') continue; // los árboles los siembra el bosque
-      const type = b.props[pi][0], dens = b.props[pi][1] * (city ? 0.25 : 1);
+      if (city && cf > 0.06) continue; const type = b.props[pi][0], dens = b.props[pi][1] * (city ? 0.25 : 1);
       const n = Math.floor(dens + hash(cx, cy, 100 + pi));
       for (let k = 0; k < n; k++) {
         const x = x0 + hash(cx, cy, 200 + pi * 40 + k) * wX, z = z0 - hash(cx, cy, 300 + pi * 40 + k) * wZ; if (mask.has(mk(x, z))) continue;
@@ -1306,7 +1387,7 @@ function buildProps() {
       }
     }
   }
-  costados(); // al final: ya se sabe dónde quedó cada edificio
+  manzanas(); costados(); // al final: ya se sabe dónde quedó cada edificio
   for (const k in inst) { const m = inst[k]; for (const q of m.parts || [m.mesh]) q.count = m.n; m.mesh.instanceMatrix.needsUpdate = true; }
 }
 
@@ -2248,7 +2329,7 @@ fetch('roads.json').then(r => r.json()).then(d => {
   const hot = migrar(window.claude && window.claude.hot && window.claude.hot.data);
   savedGame = (hot && hot.veh && VEH[hot.veh] ? hot : null) || loadLocal(); offerContinue();
   initCloud();
-  window.__game = { npcMesh, ZONA, zonaAt, get S() { return S; }, get nav() { return nav; }, pieces, npcs, edges, set v(x) { v = x; }, get v() { return v; }, pilot, togglePilot, requestStop, QUAL, applyQuality, renderer, LV, terrainH, groundY, EXPL, paradores, auto(x, z, h) { px = x; pz = z; heading = h; v = vLat = 0; camSnap = true; nav = findNav(60); }, pos: () => ({ x: px, y: carY, z: pz }), TI, TB, inst, grassMesh, flowerMesh, buildLevel, ELEV, elevAt, places, placeAt, toRoad() { const n = findNav(5000); if (n) { px = n.x; pz = n.z; nav = findNav(50); } }, teleport(lat, lon) { const sn = snapToNetwork(lat, lon); placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn); }, addTime, inst };
+  window.__game = { buildProps, solidos, npcMesh, ZONA, zonaAt, get S() { return S; }, get nav() { return nav; }, pieces, npcs, edges, set v(x) { v = x; }, get v() { return v; }, pilot, togglePilot, requestStop, QUAL, applyQuality, renderer, LV, terrainH, groundY, EXPL, paradores, auto(x, z, h) { px = x; pz = z; heading = h; v = vLat = 0; camSnap = true; nav = findNav(60); }, pos: () => ({ x: px, y: carY, z: pz }), TI, TB, inst, grassMesh, flowerMesh, buildLevel, ELEV, elevAt, places, placeAt, toRoad() { const n = findNav(5000); if (n) { px = n.x; pz = n.z; nav = findNav(50); } }, teleport(lat, lon) { const sn = snapToNetwork(lat, lon); placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn); }, addTime, inst };
   requestAnimationFrame(loop);
 }).catch(err => { $('loadTxt').textContent = 'No se pudieron cargar las rutas. Recargá la página.'; console.error(err); });
 })();

@@ -29,12 +29,13 @@ async function capas(file, srgb) {
 }
 
 /* suelo: 5 capas (pasto, bosque, roca, grava, nieve) mezcladas por vértice y teñidas con el color del mapa */
+export const CIU = { value: new THREE.Vector4(0, 0, 1, 0) }; // cuadrícula de la ciudad: origen y dirección
 export function sueloReal(mat) {
   Promise.all([capas('suelo_color.jpg', true), capas('suelo_normal.jpg', false)]).then(([a, n]) => {
     mat.onBeforeCompile = sh => {
-      sh.uniforms.uA = { value: a }; sh.uniforms.uN = { value: n }; sh.uniforms.uMoj = MOJ; sh.uniforms.uNie = NIE;
-      sh.vertexShader = 'uniform float uMoj, uNie; attribute vec4 peso; varying vec4 vPeso; varying vec3 vW; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPeso = mix(peso, vec4(0.0, 0.0, 0.0, 1.0), uNie * 0.95 * smoothstep(0.55, 0.85, normal.y)); vW = position; vWN = normal; vColor.rgb = mix(vColor.rgb * (1.0 - 0.32 * uMoj), vec3(0.8, 0.84, 0.88), uNie * 0.9 * smoothstep(0.55, 0.85, normal.y));');
-      sh.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray uA, uN; varying vec4 vPeso; varying vec3 vW; varying vec3 vWN; vec3 gN; float gR, gD;
+      sh.uniforms.uA = { value: a }; sh.uniforms.uN = { value: n }; sh.uniforms.uMoj = MOJ; sh.uniforms.uNie = NIE; conFarol(sh);
+      sh.vertexShader = 'uniform float uMoj, uNie; attribute float urb; varying float vUrb; attribute vec4 peso; varying vec4 vPeso; varying vec3 vW; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vUrb = urb; vPeso = mix(peso, vec4(0.0, 0.0, 0.0, 1.0), uNie * 0.95 * smoothstep(0.55, 0.85, normal.y)); vW = position; vWN = normal; vColor.rgb = mix(vColor.rgb * (1.0 - 0.32 * uMoj), vec3(0.8, 0.84, 0.88), uNie * 0.9 * smoothstep(0.55, 0.85, normal.y));');
+      sh.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray uA, uN; uniform float uMoj, uNie; ${FAROL} varying float vUrb; varying vec4 vPeso; varying vec3 vW; varying vec3 vWN; vec3 gN; float gR, gD;
 void capa(float l, vec2 uv, float w, inout vec3 c, inout vec3 n, inout float t) {
   if (w < 0.02) return;
   vec2 dx = dFdx(uv), dy = dFdy(uv), u2 = mat2(0.8, 0.6, -0.6, 0.8) * uv * 0.23 + 0.37;
@@ -49,7 +50,27 @@ void capa(float l, vec2 uv, float w, inout vec3 c, inout vec3 n, inout float t) 
     c /= t; n /= t; float lejos = smoothstep(60.0, 900.0, length(vViewPosition));
     float mac = texture(uA, vec3(q / 410.0, 3.0)).g * 4.0 * 0.5 + texture(uA, vec3(q.yx / 1370.0, 1.0)).g * 4.0 * 0.5;
     diffuseColor.rgb *= c * mix(1.0, mac, 0.45);
-    gN = normalize(g0 + vec3(n.x, 0.0, -n.y) * mix(0.9, 0.25, lejos)); gR = mix(0.95, 0.55, p.w); }`)
+    gN = normalize(g0 + vec3(n.x, 0.0, -n.y) * mix(0.9, 0.25, lejos)); gR = mix(0.95, 0.55, p.w);
+    float ur = smoothstep(0.05, 0.075, vUrb + (texture(uA, vec3(q / 37.0, 3.0)).g - 0.25) * 0.05) * smoothstep(0.93, 0.965, g0.y); // en laderas fuertes no hay calles
+    if (ur > 0.01) { // ciudad: calles, sendas, veredas y patios. Mismas medidas que CIU, medioAncho y VER en game.js
+      vec2 d = q - uCiu.xy, l = vec2(dot(d, uCiu.zw), dot(d, vec2(-uCiu.w, uCiu.z))), id = floor(l / 112.0 + 0.5), e = l - id * 112.0, a = abs(e), bl = floor(l / 112.0);
+      vec2 mw = mix(mix(vec2(7.0), vec2(10.0), 1.0 - step(0.5, mod(id, 4.0))), vec2(13.0), 1.0 - step(0.5, abs(id))), s = a - mw; float m = min(s.x, s.y), fw = max(fwidth(l.x), fwidth(l.y)) + 0.001, det = 1.0 - smoothstep(0.15, 0.7, fw);
+      vec3 gr = texture(uA, vec3(q / 2.3, 3.0)).rgb * 4.0, gr2 = texture(uA, vec3(q / 23.0, 1.0)).rgb * 4.0; float lu = dot(gr, vec3(0.333)), lu2 = dot(gr2, vec3(0.333));
+      vec3 asf = vec3(0.058, 0.058, 0.062) * mix(1.0, lu, 0.35) * mix(1.0, lu2, 0.4), ver = vec3(0.27, 0.262, 0.245) * mix(1.0, lu, 0.2) * mix(1.0, lu2, 0.3), pat = mix(vec3(0.085, 0.09, 0.045), vec3(0.13, 0.125, 0.115), smoothstep(0.25, 0.6, vUrb) * uUrb.w) * mix(1.0, lu, 0.4) * mix(1.0, lu2, 0.4);
+      vec2 jn = abs(fract(l / 1.2) - 0.5); ver *= 1.0 - 0.25 * det * smoothstep(0.47, 0.49, max(jn.x, jn.y));
+      float enX = step(s.x, 0.0), enY = step(s.y, 0.0), cr = enX * enY; // enX: sobre una calle que corre a lo largo de y
+      vec2 c1 = enX > 0.5 ? vec2(e.x, s.y) : vec2(e.y, s.x); float md = enX > 0.5 ? mw.x : mw.y; // c1.x: a través de la calle; c1.y: metros desde la esquina
+      float an = step(9.0, md), pint = 0.0; if (cr < 0.5) {
+        pint = step(1.2, c1.y) * step(c1.y, 4.2) * step(abs(c1.x), md - 0.6) * step(0.5, fract(c1.x / 1.1)); // senda peatonal
+        pint = max(pint, step(5.2, c1.y) * step(c1.y, 5.7) * step(abs(c1.x), md - 0.6)); // línea de frenado
+        float raya = an > 0.5 ? max(1.0 - step(0.08, abs(abs(c1.x) - 0.18)), (1.0 - step(0.07, abs(abs(c1.x) - md * 0.5))) * step(0.5, fract(l.x * enY / 6.0 + l.y * enX / 6.0))) : (1.0 - step(0.07, abs(c1.x))) * step(0.5, fract((l.x * enY + l.y * enX) / 6.0)); pint = max(pint, raya * step(7.0, c1.y)); }
+      asf = mix(asf, vec3(0.5, 0.49, 0.45), pint * (1.0 - smoothstep(0.1, 0.55, fw)) * (0.55 + 0.4 * clamp(lu, 0.0, 1.0)));
+      float plaza = 1.0 - step(0.5, mod(mod(bl.x * 7.0 + bl.y * 13.0, 19.0) + 19.0, 19.0)); vec2 pc = abs(l - (bl + 0.5) * 112.0); float cam = max(1.0 - smoothstep(1.6, 1.9, abs(pc.x - pc.y)), 1.0 - smoothstep(9.0, 9.4, length(pc)));
+      vec3 cen = mix(pat, mix(vec3(0.085, 0.12, 0.04) * mix(1.0, lu, 0.6), vec3(0.3, 0.24, 0.17), cam), plaza);
+      vec3 ciu = m < 0.0 ? asf : m < 4.0 ? mix(vec3(0.36, 0.355, 0.34), ver, smoothstep(0.22, 0.22 + fw, m)) : cen; ciu *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.5, -m)) * step(m, 0.0) * det; // mugre contra el cordón
+      ciu = mix(ciu * (1.0 - 0.35 * uMoj), vec3(0.75, 0.79, 0.83), uNie * (m < 0.0 ? 0.55 : 0.9)); diffuseColor.rgb = mix(diffuseColor.rgb, ciu, ur); gN = normalize(mix(gN, g0, ur * 0.85)); gR = mix(gR, m < 0.0 ? 0.9 - 0.45 * uMoj : 0.88, ur);
+    } }`)
+        .replace('#include <emissivemap_fragment>', LUZ_PISO)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = gR;')
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);');
     };
@@ -82,6 +103,27 @@ export function techoReal() {
 
 /* fachadas: cada edificio saca de su posición el material, el ritmo de ventanas, la puerta y las cortinas. Todo se mide en metros, así nada se estira.
    Capas de muro_color.jpg: 0 tablas, 1 chapa, 2 revoque, 3 ladrillo */
+export const URB = { value: new THREE.Vector4() }; // ciudad más cercana: centro, radio y qué tan grande es (0..1)
+/* luz de los faroles sobre el piso. Mismas medidas que manzanas() en game.js */
+const FAROL = `uniform vec4 uCiu; uniform vec4 uUrb; uniform float uNoc;
+float enUrb(vec2 q) { return uUrb.z > 0.0 ? 1.0 - smoothstep(0.86, 0.92, length(q - uUrb.xy) / uUrb.z) : 0.0; }
+vec3 farolLuz(vec2 q) { if (uNoc < 0.01 || uUrb.z <= 0.0) return vec3(0.0);
+  vec2 d = q - uCiu.xy, l = vec2(dot(d, uCiu.zw), dot(d, vec2(-uCiu.w, uCiu.z))), id = floor(l / 112.0 + 0.5), a = abs(l - id * 112.0), t = mod(l, 28.0) - 14.0;
+  vec2 mw = mix(mix(vec2(7.0), vec2(10.0), 1.0 - step(0.5, mod(id, 4.0))), vec2(13.0), 1.0 - step(0.5, abs(id))) - 1.1;
+  float x = length(vec2(a.x - mw.x, t.y)), y = length(vec2(a.y - mw.y, t.x)); return vec3(1.0, 0.72, 0.42) * (exp(-x * x / 70.0) + exp(-y * y / 70.0) + 0.06) * enUrb(q) * uNoc * 2.6; }
+`;
+const conFarol = sh => { sh.uniforms.uCiu = CIU; sh.uniforms.uUrb = URB; sh.uniforms.uNoc = NOC; };
+const LUZ_PISO = '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * farolLuz(vW.xz);';
+export function farol(base) { const m = base.clone(); m.onBeforeCompile = sh => { sh.uniforms.uNoc = NOC; sh.fragmentShader = 'uniform float uNoc;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.78, 0.5) * step(0.9, vColor.r) * uNoc * 3.0;'); }; clave(m, 'farol'); return m; }
+/* franja entre la ruta y la calle de la ciudad: el mismo asfalto que dibuja sueloReal */
+export function calzada() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  m.onBeforeCompile = sh => { sh.uniforms.uD = { value: desg }; sh.uniforms.uMoj = MOJ; sh.uniforms.uNie = NIE; conFarol(sh);
+    sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position;');
+    sh.fragmentShader = 'uniform sampler2D uD; uniform float uMoj, uNie; varying vec3 vW;\n' + FAROL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { float g = texture2D(uD, vW.xz / 7.0).g, n = texture2D(uD, vW.xz / 2.3).b; diffuseColor.rgb = mix(vec3(0.058, 0.058, 0.062) * (0.6 + 0.45 * g + 0.35 * n) * (1.0 - 0.4 * uMoj), vec3(0.72, 0.77, 0.83), uNie * 0.55); }`).replace('#include <emissivemap_fragment>', LUZ_PISO); };
+  clave(m, 'calzada'); return m;
+}
 export const NOC = { value: 0 }; // 0 de día, 1 de noche: prende ventanas
 let muros = null;
 export function fachada(mat) {
@@ -252,9 +294,9 @@ const desg = textura('desgaste.jpg', false);
 export function rutaReal(mat, ripio) {
   clave(mat, 'ruta' + !!ripio);
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uD = { value: desg }; sh.uniforms.uMoj = MOJ; sh.uniforms.uNie = NIE;
+    sh.uniforms.uD = { value: desg }; sh.uniforms.uMoj = MOJ; sh.uniforms.uNie = NIE; conFarol(sh);
     sh.vertexShader = 'varying vec3 vW; varying vec2 vR;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position; vR = uv;');
-    sh.fragmentShader = `uniform sampler2D uD; uniform float uMoj, uNie; varying vec3 vW; varying vec2 vR; float gG;\n#define RIPIO ${ripio ? 1 : 0}\n` + sh.fragmentShader
+    sh.fragmentShader = `uniform sampler2D uD; uniform float uMoj, uNie; varying vec3 vW; varying vec2 vR; float gG;\n${FAROL}\n#define RIPIO ${ripio ? 1 : 0}\n` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
   { vec3 g = texture2D(uD, vW.xz / 7.0).rgb, m = texture2D(uD, vW.zx / 61.0 + 0.3).rgb, n = texture2D(uD, vW.xz / 2.3).rgb; float b = min(vR.x, 1.0 - vR.x);
     float carril = abs(abs(vR.x - 0.5) - 0.25), huella = exp(-pow((carril - 0.095 + (m.b - 0.5) * 0.03) / 0.05, 2.0)); // dos huellas por carril, de borde difuso
@@ -271,13 +313,14 @@ export function rutaReal(mat, ripio) {
     float parche = step(0.66, texture2D(uD, floor(vec2(vR.x * 2.0, vR.y * 1.7)) * vec2(0.37, 0.113) + 0.05).g) * step(0.06, b);  // bacheos más oscuros
     c *= mix(1.0, 0.74, parche * base);
     c *= mix(0.32, 1.0, g.r);                                                        // grietas
-    float polvo = (1.0 - smoothstep(0.0, 0.085, edge)) * 0.75 + smoothstep(0.58, 0.85, m.g) * 0.18;
+    float polvo = (1.0 - smoothstep(0.0, 0.085, edge)) * 0.75 + smoothstep(0.58, 0.85, m.g) * 0.18; polvo *= 1.0 - 0.9 * enUrb(vW.xz); // en la ciudad no hay tierra en el borde
     c = mix(c, vec3(0.2, 0.17, 0.13) * (0.7 + 0.6 * n.b), clamp(polvo, 0.0, 0.85)); gG = mix(0.93, 0.85, huella * base * (1.0 - polvo));
     diffuseColor.a *= smoothstep(-0.012, 0.004, edge);
 #endif
     float charco = uMoj * smoothstep(0.56, 0.66, m.g + 0.12 * huella) * step(0.03, b); c *= mix(1.0, 0.55, uMoj); c = mix(c, c * 0.6, charco); gG = mix(gG, 0.34, uMoj * 0.75); gG = mix(gG, 0.04, charco);
     float nv = uNie * (1.0 - 0.8 * huella) * smoothstep(0.15, 0.5, g.g + 0.35 * uNie); c = mix(c, vec3(0.72, 0.77, 0.83) * (0.85 + 0.3 * n.b), nv); gG = mix(gG, 0.9, nv);
     diffuseColor.rgb = c; }`)
+      .replace('#include <emissivemap_fragment>', LUZ_PISO)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = gG;');
   };
   mat.needsUpdate = true;
