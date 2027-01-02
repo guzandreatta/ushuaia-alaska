@@ -124,4 +124,5 @@ Los créditos se muestran en la pantalla de inicio.
   - [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5), de Comrade1280.
   - [LCT 3000 '95](https://sketchfab.com/3d-models/lct-3000-95-low-poly-model-663a0953c038434a918cb85725c88ffa), de Daniel Zhabotinsky.
   - [Petron Gas Station](https://sketchfab.com/3d-models/petron-gas-station-f4971d0f40c14d4c926216413a4f6d29), de imin96. La marca se cambió por una inventada, «LENGA», con `estacion_textura.py`.
+- Gente, CC BY 4.0, modificada (animación convertida a matrices con `tools/personas/hornear.py`): [Low Detail Animated Crowd](https://sketchfab.com/3d-models/low-detail-animated-crowd-4fe76fdec12d456f9b0db06b45cc53d6), de Shahriar Shahrabi.
 - Texturas, cielos y árboles: [Poly Haven](https://polyhaven.com), CC0.

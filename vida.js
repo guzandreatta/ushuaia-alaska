@@ -143,6 +143,8 @@ function dibujar(tipo, d, pais) { // devuelve { tex, w, h, y }
     if (f === 'us') { red(2, 2, 252, 252, 16); g.fill(); g.fillStyle = '#f6f6f2'; g.beginPath(); g.moveTo(128, 30); g.quadraticCurveTo(80, 52, 50, 26); g.quadraticCurveTo(12, 78, 36, 124); g.quadraticCurveTo(52, 196, 128, 232); g.quadraticCurveTo(204, 196, 220, 124); g.quadraticCurveTo(244, 78, 206, 26); g.quadraticCurveTo(176, 52, 128, 30); g.fill(); g.fillStyle = '#111'; }
     else { g.beginPath(); g.moveTo(24, 26); g.lineTo(232, 26); g.lineTo(232, 140); g.quadraticCurveTo(222, 214, 128, 246); g.quadraticCurveTo(34, 214, 24, 140); g.closePath(); g.fill(); g.lineWidth = 9; g.stroke(); g.fillStyle = tinta; const t = pais === 'Brasil' ? 'BR' : pais === 'México' ? 'MÉXICO' : pais === 'Canadá' ? '' : 'RUTA'; if (t) { cabe(t, 170, 38); g.fillText(t, 128, 58); } }
     cabe(n, 158, 104); g.fillText(n, 128, 138);
+  } else if (tipo === 'bienvenida') {
+    ini(768, 288); w = 4.4; h = 1.65; y = 2.5; const norte = pais === 'Estados Unidos' || pais === 'Canadá', br = pais === 'Brasil'; red(3, 3, 762, 282, 26); g.fillStyle = norte ? '#0b5a3a' : br ? '#1c5f86' : '#1d4e89'; g.fill(); red(13, 13, 742, 262, 19); g.strokeStyle = '#f2f0e4'; g.lineWidth = 6; g.stroke(); g.fillStyle = norte ? '#f2f0e4' : '#f3cf5b'; g.font = `bold 46px ${F}`; g.fillText(norte ? 'WELCOME TO' : br ? 'BEM-VINDO A' : 'BIENVENIDOS A', 384, 76); g.fillStyle = '#fbfaf4'; cabe(d.n, 680, 104); g.fillText(d.n, 384, 180);
   } else { // destino: hasta dos localidades con su distancia
     const l = d.l, W = 640, H = 84 * l.length + 44; ini(W, H); w = 3.6; h = w * H / W; y = 2.6; red(3, 3, W - 6, H - 6, 22); g.fillStyle = pais === 'Chile' || pais === 'Perú' ? '#0c5a34' : '#0b6b3a'; g.fill(); red(12, 12, W - 24, H - 24, 16); g.strokeStyle = '#f2f4ee'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#f5f7f1';
     l.forEach(([t, k], i) => { const yy = 64 + i * 84; cabe(t, 420, 58); g.textAlign = 'left'; g.fillText(t, 34, yy); g.textAlign = 'right'; g.font = `bold 58px ${F}`; g.fillText(String(k), W - 34, yy); });
@@ -200,3 +202,40 @@ export function luces(m) { // m mira a -z, sin girar todavía
   for (const l of [-1, 1]) { pon(faroG, faroM, l * an, b.min.z - 0.02); if (!ac) pon(rojoG, rojoM, l * an, b.max.z + 0.02); } return m;
 }
 export const nocheTrafico = n => { faroM.visible = rojoM.visible = n > 0.4; };
+
+/* ---------- gente: caminan por la vereda. La posición de cada persona sale del tiempo y de su recorrido, y la caminata de matrices de huesos ya calculadas (tools/personas) ---------- */
+const CUADROS = 36, HUESOS = 16, CICLO = 1.2, PASO = 1.41; // segundos por ciclo y m/s: con esta velocidad los pies no patinan
+export class Gente {
+  constructor(scene, movil) { this.scene = scene; this.max = movil ? 36 : 170; this.R = movil ? 80 : 150; this.cap = movil ? 8 : 24; this.t = 0; this.v = []; this.mallas = []; this.n = 0; }
+  async cargar(loader, dir) {
+    const [gl, b] = await Promise.all([loader.loadAsync(dir + 'gente.glb'), fetch(dir + 'gente_huesos.bin').then(r => { if (!r.ok) throw new Error('gente_huesos ' + r.status); return r.arrayBuffer(); })]), N = 18;
+    const tex = new THREE.DataTexture(new Uint16Array(b), HUESOS * 3, CUADROS * N, THREE.RGBAFormat, THREE.HalfFloatType); tex.needsUpdate = true;
+    const piel = (sh, k, sombra) => { sh.uniforms.uHue = { value: tex }; sh.vertexShader = `uniform highp sampler2D uHue; attribute vec4 skinIndex; attribute vec4 skinWeight; attribute float iFase;
+mat4 huesoG() { int f = ${k * CUADROS} + int(mod(floor(iFase * ${CUADROS}.0), ${CUADROS}.0)); mat3x4 m = mat3x4(0.0); for (int q = 0; q < 4; q++) { float w = skinWeight[q]; int c = int(skinIndex[q] + 0.5) * 3; m += w * mat3x4(texelFetch(uHue, ivec2(c, f), 0), texelFetch(uHue, ivec2(c + 1, f), 0), texelFetch(uHue, ivec2(c + 2, f), 0)); } return mat4(vec4(m[0].x, m[1].x, m[2].x, 0.0), vec4(m[0].y, m[1].y, m[2].y, 0.0), vec4(m[0].z, m[1].z, m[2].z, 0.0), vec4(m[0].w, m[1].w, m[2].w, 1.0)); }
+` + sh.vertexShader.replace('#include <beginnormal_vertex>', sombra ? '#include <beginnormal_vertex>' : 'mat4 mG = huesoG();\n#include <beginnormal_vertex>\n objectNormal = normalize(mat3(mG) * objectNormal);').replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed = (${sombra ? 'huesoG()' : 'mG'} * vec4(transformed, 1.0)).xyz;`); };
+    for (let k = 0; k < N; k++) {
+      const o = gl.scene.getObjectByName('persona' + k), g = o.geometry, mat = o.material.clone(), prof = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); g.setAttribute('iFase', new THREE.InstancedBufferAttribute(new Float32Array(this.cap), 1).setUsage(THREE.DynamicDrawUsage));
+      mat.onBeforeCompile = sh => piel(sh, k); mat.customProgramCacheKey = () => 'gente' + k; prof.onBeforeCompile = sh => piel(sh, k, 1); prof.customProgramCacheKey = () => 'genteS' + k;
+      const m = new THREE.InstancedMesh(g, mat, this.cap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = prof; m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.scene.add(m); this.mallas.push(m);
+    }
+  }
+  /* recorridos: { x, z, k, n, cerrado, p: [x, y, z, ...] cada 2 m, largo }. Se conservan los que ya estaban, para que nadie salte de lugar */
+  poner(rec) { this.v = rec; }
+  andar(dt, px, pz, autos, cuanta) {
+    if (!this.mallas.length) return; this.t += dt; const n = this.mallas.map(() => 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), E = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0); let tot = 0; this.lista = [];
+    for (const r of this.v) {
+      if (Math.hypot(r.x - px, r.z - pz) > this.R + 80) continue; const c = Math.ceil(r.n * cuanta);
+      for (let i = 0; i < c && tot < this.max; i++) {
+        const h = q => { const s = Math.sin((r.k % 9973) * 12.9898 + i * 78.233 + q * 37.719) * 43758.5453; return s - Math.floor(s); }, tipo = Math.floor(h(1) * 18), L = r.largo, vel = PASO * (0.88 + 0.24 * h(2)), alto = 0.94 + 0.12 * h(3); if (n[tipo] >= this.cap) continue;
+        let s = h(4) * 2 * L + this.t * vel, dir = h(5) < 0.5 ? 1 : -1; if (r.cerrado) s = ((s * dir) % L + L) % L; else { s %= 2 * L; if (s > L) { s = 2 * L - s; dir = -1; } else dir = 1; }
+        const q = Math.min(r.p.length / 3 - 2, Math.floor(s / r.paso)), f = s / r.paso - q, a = q * 3, p = r.p, tx = p[a + 3] - p[a], tz = p[a + 5] - p[a + 2], l = Math.hypot(tx, tz) || 1, lado = (h(6) - 0.5) * 0.9 + 0.25 * dir; let x = p[a] + tx * f - tz / l * lado, z = p[a + 2] + tz * f + tx / l * lado; const y = p[a + 1] + (p[a + 4] - p[a + 1]) * f; if (Math.hypot(x - px, z - pz) > this.R) continue;
+        const id = r.k * 64 + i; let e = this.corre.get(id), giro = Math.atan2(-tx * dir, -tz * dir), ap = 0; // se aparta de los autos que se le vienen encima
+        for (const o of autos) { const ex = x + (e ? e.x : 0) - o.x, ez = z + (e ? e.z : 0) - o.z, ad = ex * o.tx + ez * o.tz, la = -ex * o.tz + ez * o.tx; if (ad > -o.atras - 1 && ad < o.frente + 1.5 + Math.abs(o.v) * 0.9 && Math.abs(la) < 2.1) { if (!e) this.corre.set(id, e = { x: 0, z: 0 }); const g = la >= 0 ? 1 : -1, d = (Math.abs(o.v) > 0.5 ? 5.5 : 2.5) * dt, falta = 2.1 - Math.abs(la), m = Math.abs(ad) < o.frente + 0.6 ? falta : Math.min(d, falta); e.x -= o.tz * g * m; e.z += o.tx * g * m; ap = 1; } }
+        if (e) { x += e.x; z += e.z; if (!ap) { const l2 = Math.hypot(e.x, e.z), k2 = Math.max(0, 1 - 0.9 * dt / Math.max(0.01, l2)); e.x *= k2; e.z *= k2; if (l2 < 0.02) this.corre.delete(id); } }
+        const m = this.mallas[tipo]; m.setMatrixAt(n[tipo], M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, giro), E.setScalar(alto))); m.geometry.attributes.iFase.array[n[tipo]++] = (this.t * vel / PASO / alto / CICLO + h(7)) % 1; tot++; this.lista.push([x, z]);
+      }
+    }
+    this.n = tot; this.mallas.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; if (n[k]) m.instanceMatrix.needsUpdate = m.geometry.attributes.iFase.needsUpdate = true; });
+  }
+  corre = new Map();
+}

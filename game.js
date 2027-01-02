@@ -457,7 +457,7 @@ const ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight, 16);
 ssaoPass.kernelRadius = 1.4; ssaoPass.minDistance = 0.0006; ssaoPass.maxDistance = 0.012;
 { // los planos con transparencia no deben entrar en el pase de normales del SSAO
   const orig = ssaoPass.renderOverride.bind(ssaoPass);
-  ssaoPass.renderOverride = (...a) => { const oc = [grassMesh, flowerMesh, lupinos, piedras, cables, water, inst.shrub.mesh, ...bosque.mallas]; for (const m of oc) m.visible = false; orig(...a); for (const m of oc) m.visible = true; };
+  ssaoPass.renderOverride = (...a) => { const oc = [grassMesh, flowerMesh, lupinos, piedras, cables, water, inst.shrub.mesh, ...bosque.mallas, ...gente.mallas], ve = oc.map(m => m.visible); for (const m of oc) m.visible = false; orig(...a); oc.forEach((m, i) => { m.visible = ve[i]; }); };
 }
 { const f = ssaoPass.setSize.bind(ssaoPass); ssaoPass.setSize = (w, h) => f(Math.ceil(w / 2), Math.ceil(h / 2)); } // a media resolución: casi igual a la vista y mucho más barato
 composer.addPass(ssaoPass);
@@ -704,7 +704,7 @@ function rebuildRoadFields() {
   for (let q = 0; q < 6; q++) { // sin saltos a mitad de camino entre dos rutas
     DY2.set(DY); for (let z = 1; z < DFN - 1; z++) for (let x = 1; x < DFN - 1; x++) { const i = z * DFN + x, f = DF[i] < 50 ? 0.25 : 1; DY2[i] = lerp(DY[i], (DY[i] * 2 + DY[i - 1] + DY[i + 1] + DY[i - DFN] + DY[i + DFN]) / 6, f); } [DY, DY2] = [DY2, DY];
   }
-  dfReady = true; buscarExplanadas(); buscarCiudades();
+  dfReady = true; sueloV++; buscarExplanadas(); buscarCiudades();
 }
 function dySample(x, z) { // desplazamiento del terreno, que se apaga lejos de la ruta: cuanto más grande, más tendida la ladera
   const half = DFN * DFC / 2, fx = (x - dfx + half) / DFC - 0.5, fz = (z - dfz + half) / DFC - 0.5; if (!dfReady || fx < 0 || fz < 0 || fx >= DFN - 1 || fz >= DFN - 1) return 0;
@@ -734,11 +734,15 @@ const TI = { zc: 0, h: 0, d: 0, mt: 0, snow: -9, water: 0, hw: 5, cls: -1, ry: 0
 /* ciudades: una cuadrícula de manzanas de CIU.P metros, alineada con la ruta que pasa por el centro (que hace de avenida, en y = 0).
    El dibujo del suelo (calles, veredas, sendas) lo hace sueloReal con las mismas medidas */
 const CIU = { P: 112, a: null, x: 0, z: 0, c: 1, s: 0, l: [] };
+function gridDe(m) { // origen y dirección de la cuadrícula de una ciudad
+  const sn = m.c.red || (m.c.red = snapToNetwork(m.c.lat, m.c.lon) || {}), g = { x: m.x, z: m.z, c: 1, s: 0 }; if (!sn.e) return g;
+  const { e, k } = sn, a = Math.max(0, k - 1), b = Math.min(e.nseg, k + 1), tx = LX(e.lon[b]) - LX(e.lon[a]), tz = LZ(e.lat[b]) - LZ(e.lat[a]), l = Math.hypot(tx, tz); if (l) { g.c = tx / l; g.s = tz / l; }
+  if (Math.hypot(LX(e.lon[k]) - m.x, LZ(e.lat[k]) - m.z) < m.r) { g.x = LX(e.lon[k]); g.z = LZ(e.lat[k]); } return g;
+}
 function buscarCiudades() {
   const lat = curLat(), lon = curLon(), CK = Math.sqrt(WK); CIU.l = nearPlaces(lat, lon, WK > 5 ? 2 : 1).map(c => ({ c, x: LX(c.lon), z: LZ(c.lat), r: c.r * CK / WK, pop: c.pop })).filter(q => Math.hypot(q.x - px, q.z - pz) < q.r + 3500);
   let m = null, bv = 0; for (const q of CIU.l) { const f = (1.25 - Math.hypot(q.x - px, q.z - pz) / (q.r + 1500)) * Math.sqrt(q.pop + 20) * (q.c === CIU.a ? 1.6 : 1); if (f > bv) { bv = f; m = q; } }
-  if (!m) { CIU.a = null; REAL.URB.value.z = 0; return; } CIU.a = m.c; const sn = snapToNetwork(m.c.lat, m.c.lon); let tx = 1, tz = 0; CIU.x = m.x; CIU.z = m.z;
-  if (sn) { const { e, k } = sn, a = Math.max(0, k - 1), b = Math.min(e.nseg, k + 1); tx = LX(e.lon[b]) - LX(e.lon[a]); tz = LZ(e.lat[b]) - LZ(e.lat[a]); const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; if (Math.hypot(LX(e.lon[k]) - m.x, LZ(e.lat[k]) - m.z) < m.r) { CIU.x = LX(e.lon[k]); CIU.z = LZ(e.lat[k]); } }
+  if (!m) { CIU.a = null; REAL.URB.value.z = 0; return; } CIU.a = m.c; const G0 = gridDe(m), tx = G0.c, tz = G0.s; CIU.x = G0.x; CIU.z = G0.z;
   if (CIU.pais !== m.c.country) { CIU.pais = m.c.country; const G = CIU.reg = VIDA.regionDe(CIU.pais); G.torres.forEach((c, i) => inst['b' + i].mesh.material.color.setHex(c)); G.col = G.col || G.casas.map(c => new THREE.Color(c)); REAL.REG.value.set(G.vidrio, G.ladrillo); }
   CIU.sem = Math.round(m.c.lat * 100) * 131 + Math.round(m.c.lon * 100); CIU.c = tx; CIU.s = tz; /* sem: cada ciudad con su propia distribución */ REAL.CIU.value.set(CIU.x, CIU.z, tx, tz); REAL.URB.value.set(m.x, m.z, urbEn(m.x, m.z) > 0 ? m.r : 0, smooth(60, 700, m.pop));
 }
@@ -752,6 +756,7 @@ function enCuadra(x, z) {
 }
 
 /* explanadas: el suelo se nivela en cada parador, siguiendo la pendiente de la ruta. En coordenadas del parador, u va a lo largo de la ruta y w se aleja de ella */
+let sueloV = 0; // cambia cada vez que se rehace el terreno
 const EXPL = [], EX = { u: 25, w0: -24.5, w1: 21 };
 function buscarExplanadas() {
   EXPL.length = 0;
@@ -966,7 +971,7 @@ function sembrar(i, j, q, o) {
   for (let k = 0; k < q.por; k++) {
     const x = (i + hash(i, j, q.semilla + k * 2)) * q.celda, z = (j + hash(i, j, q.semilla + k * 2 + 1)) * q.celda; if (dfSample(x, z) < 12) continue;
     const h = terrainH(x, z, 8), claro = TI.zc ? 1 : smooth(-0.25, 0.25, n3(NPx / 340, NPy / 340, NPz / 340)); // claros en el bosque
-    const enU = TI.urb > 0.05; if (enU) { const c = enCuadra(x, z); if (c !== 1 && c !== 3 || hash(i, j, q.semilla + k + 5000) > (c === 1 ? 0.55 : 0.2) || TI.pl > 0 || HIT && Math.hypot(x - HIT.cx, z - HIT.cz) < HIT.r1) continue; } else if (hash(i, j, q.semilla + k + 5000) >= TB[8] * claro * (TI.zc ? 1 : urb)) continue; if ( h < TI.water + 0.8 || TI.snow > -0.4 || TI.d < TI.hw + 6.5 || TI.zc && WK === 1 && ZONA.d.ocup.has(ocupKey(lon0 + x / kx, lat0 - z / MLATK))) continue;
+    const enU = TI.urb > 0.05; if (enU) { const c = enCuadra(x, z); if (c !== 1 && c !== 3 || hash(i, j, q.semilla + k + 5000) > (c === 1 ? 0.55 : 0.2) || TI.pl > 0 || HIT && Math.hypot(x - HIT.cx, z - HIT.cz) < HIT.r1) continue; } else if (hash(i, j, q.semilla + k + 5000) >= TB[8] * claro * (TI.zc ? 1 : urb)) continue; if (TI.d < 52 && CIU.l.length && enAfueras(x, z) || h < TI.water + 0.8 || TI.snow > -0.4 || TI.d < TI.hw + 6.5 || TI.zc && WK === 1 && ZONA.d.ocup.has(ocupKey(lon0 + x / kx, lat0 - z / MLATK))) continue;
     const t = hash(i, j, q.semilla + k + 7000), con = !enU && hash(i, j, q.semilla + k + 9000) < TB[9] ? 1 : 0, n = o + k * 4;
     const alto = (enU ? 6.5 : con ? 12 : 9) * (0.6 + 0.75 * t); if (Math.hypot(terrainH(x + 5, z, 8) - h, terrainH(x, z + 5, 8) - h) > 4.6) continue; // en paredes de roca no crece nada
     A[n] = x; A[n + 1] = h - (con ? 0.02 : 0.12) * alto - 0.1; A[n + 2] = z; A[n + 3] = alto; /* el tronco pelado queda más corto */ B_[n] = t * 60; B_[n + 1] = con; B_[n + 2] = 0.8 + 0.45 * hash(i, j, q.semilla + k + 11000);
@@ -1287,6 +1292,13 @@ function destinos(lat, lon, fx, fz, pais) {
 }
 function carteles() {
   senales.vaciar(); const ya = [];
+  for (const p of pieces.values()) if (p.e.cls <= 2 && CIU.l.length) for (let q = 0; q < p.n; q++) { // bienvenida: donde la ruta entra a la ciudad
+    const x0 = p.xs[q], z0 = p.zs[q], x1 = p.xs[q + 1], z1 = p.zs[q + 1]; if (Math.hypot(x0 - px, z0 - pz) > 1000) continue;
+    for (const c of CIU.l) {
+      const R = c.r * ANCHO_CIU + 25, a = Math.hypot(x0 - c.x, z0 - c.z) - R, b = Math.hypot(x1 - c.x, z1 - c.z) - R; if (a > 0 === b > 0) continue; const g = a > 0 ? 1 : -1, f = a / (a - b), tx = (x1 - x0) / p.sl[q] * g, tz = (z1 - z0) / p.sl[q] * g, off = ROADW[p.e.cls] / 2 + 4, x = lerp(x0, x1, f) - tz * off, z = lerp(z0, z1, f) + tx * off; if (urbEn(x, z) > 0.06 || ya.some(e => Math.hypot(e[0] - x, e[1] - z) < 60)) continue;
+      const y = groundY(x, z); if (y < TI.water + 0.4 || TI.pl > 0 || TI.d < TI.hw + 2 || !libre(x, z, 2.5)) continue; ya.push([x, z]); const rot = Math.atan2(-tx, -tz); senales.poner('bienvenida', { n: c.c.name }, c.c.country, x, y, z, rot); for (const e of [-1.1, 1.1]) solido({ x: x + Math.cos(rot) * e, z: z - Math.sin(rot) * e, r: 0.08 }, 1);
+    }
+  }
   for (const p of pieces.values()) {
     if (p.e.cls > 2 || segDist(px, pz, p.xs[0], p.zs[0], p.xs[p.n], p.zs[p.n]) > 900) continue; const a = p.e.cum[p.i] / WK, b = p.e.cum[p.i + 1] / WK, hw = ROADW[p.e.cls] / 2;
     for (const g of [1, -1]) for (let k = Math.ceil((a - 120 * g) / 350); k * 350 + 120 * g < b; k++) {
@@ -1334,6 +1346,7 @@ function manzanas() {
       if (bajo < base + 0.4) zocalo(x, z, rot, sx, sz, base, bajo - 0.6);
     });
   }
+  afueras();
   // faroles: cada 28 m en las dos veredas de cada calle. farolLuz (real.js) dibuja la luz en el piso con estas mismas medidas
   for (const [dist, i, j] of L) {
     if (dist > 480) break; const e = [i * P + medioAncho(i) + 0.6, (i + 1) * P - medioAncho(i + 1) - 0.6, j * P + medioAncho(j) + 0.6, (j + 1) * P - medioAncho(j + 1) - 0.6];
@@ -1359,7 +1372,91 @@ function manzanas() {
     for (const [du, dw, g, t] of [[-mx - 0.9, mz + 0.8, -Math.PI / 2, 'semA'], [mx + 0.9, -mz - 0.8, Math.PI / 2, 'semA'], [mx + 0.8, mz + 0.9, 0, 'semB'], [-mx - 0.8, -mz - 0.9, Math.PI, 'semB']]) { const e = mundo(i * P + du, dw), r2 = nearRoad(e[0], e[1]); if (r2 >= 0 && NR.d < RPw[r2] + 1.2) continue; put(t, e[0], e[1], rot + g, 1, 1, 1); solido({ x: e[0], z: e[1], r: 0.16 }, 1); }
   }
   comercios.listo(); if (inst.toldo.mesh.instanceColor) inst.toldo.mesh.instanceColor.needsUpdate = true;
-  for (const k of ['techo', 'gablete', 'c1', 'c2']) if (inst[k].mesh.instanceColor) inst[k].mesh.instanceColor.needsUpdate = true;
+  for (const k of ['techo', 'gablete', 'c1', 'c2', 'g1']) if (inst[k].mesh.instanceColor) inst[k].mesh.instanceColor.needsUpdate = true;
+}
+/* gente: recorridos por la vereda alrededor de cada manzana. Donde la vereda se corta (una ruta, un parador, agua) van y vuelven por el tramo libre */
+const gente = new VIDA.Gente(scene, isMobile), recorridos = new Map(); let genteX = 1e9, genteZ = 1e9, genteK = '', genteV = -1;
+gente.cargar(new GLTFLoader(), ASSETS + 'models/').catch(e => console.warn('Sin gente', e));
+function tramoLibre(pts, libreEn, cerrado) { // puntos [x, z] -> el tramo libre más largo, con altura
+  const ok = pts.map(([x, z]) => libreEn(x, z)), n = pts.length; if (cerrado && ok.every(Boolean)) return { i: 0, l: n + 1, cerrado };
+  let bi = 0, bl = 0; for (let i = 0, l = 0; i < (cerrado ? 2 * n : n); i++) { l = ok[i % n] ? l + 1 : 0; if (l > bl && l <= n) { bl = l; bi = i - l + 1; } } return bl >= 8 ? { i: bi, l: bl, cerrado: false } : null;
+}
+function recorrido(k, pts, cerrado, libreEn, n) {
+  const t = tramoLibre(pts, libreEn, cerrado); if (!t) return null; const p = []; for (let i = 0; i < t.l; i++) { const [x, z] = pts[(t.i + i) % pts.length]; p.push(x, groundY(x, z) + 0.02, z); }
+  const m = t.l >> 1, paso = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]); return { k, p, paso, largo: (t.l - 1) * paso, cerrado: t.cerrado, n: t.cerrado ? n : Math.ceil(n * t.l / pts.length), x: p[m * 3], z: p[m * 3 + 2] };
+}
+function sembrarGente() {
+  const key = lat0 + '|' + lon0 + '|' + (CIU.a ? CIU.a.name : '') + '|' + WK; if (key !== genteK) { genteK = key; recorridos.clear(); gente.corre.clear(); genteX = 1e9; }
+  if (Math.hypot(px - genteX, pz - genteZ) < 30 && genteV === sueloV) return; let faltan = 0, cupo = recorridos.size ? 1 : 1e9; const R = gente.R + 90, L = []; for (const [k, r] of recorridos) if (Math.hypot(r.cx - px, r.cz - pz) > R + 150) recorridos.delete(k);
+  if (CIU.a) { const P = CIU.P, c = CIU.c, s = CIU.s, ox = px - CIU.x, oz = pz - CIU.z, u0 = ox * c + oz * s, w0 = -ox * s + oz * c, mundo = (u, w) => [CIU.x + u * c - w * s, CIU.z + u * s + w * c];
+    const pasa = (x, z) => { const rp = nearRoad(x, z); if (rp >= 0 && NR.d < RPw[rp] + 1.6 || EXPL.some(q => Math.hypot(q.x - x, q.z - z) < 42) || HIT && Math.hypot(x - HIT.cx, z - HIT.cz) < 18) return false; terrainH(x, z, 8); return TI.urb > 0.07 && terrainH(x, z, 8) > TI.water + 0.5; };
+    for (let i = Math.floor((u0 - R) / P); i <= Math.floor((u0 + R) / P); i++) for (let j = Math.floor((w0 - R) / P); j <= Math.floor((w0 + R) / P); j++) {
+      const m = mundo((i + 0.5) * P, (j + 0.5) * P), d = Math.hypot(m[0] - px, m[1] - pz), k = (i + 512) * 1024 + j + 512; if (d > R) continue;
+      const viejo = recorridos.get(k); if (!viejo || viejo.v !== sueloV) if (cupo-- <= 0) faltan++; else { const f = urbEn(m[0], m[1]); let r = null; if (f > 0.08) { const pop = CIU.l.reduce((a, q) => Math.hypot(q.x - m[0], q.z - m[1]) < q.r && q.pop > a ? q.pop : a, 0), ce = smooth(0.25, 0.7, f) * smooth(40, 900, pop), a0 = i * P + medioAncho(i) + 1.9, a1 = (i + 1) * P - medioAncho(i + 1) - 1.9, b0 = j * P + medioAncho(j) + 1.9, b1 = (j + 1) * P - medioAncho(j + 1) - 1.9, W = a1 - a0, D = b1 - b0, n = Math.round((W + D) * 2 / 2.5), pts = [];
+          for (let q = 0; q < n; q++) { const t = q / n * 2 * (W + D); pts.push(t < W ? mundo(a0 + t, b0) : t < W + D ? mundo(a1, b0 + t - W) : t < 2 * W + D ? mundo(a1 - (t - W - D), b1) : mundo(a0, b1 - (t - 2 * W - D))); } r = recorrido(k, pts, true, pasa, 3 + Math.round(6 * f + 30 * ce)); } r = r || {}; r.cx = m[0]; r.cz = m[1]; r.v = sueloV; recorridos.set(k, r); }
+      const r = recorridos.get(k); if (r && r.p) L.push([d, r]);
+    } }
+  EXPL.forEach((q, i) => { if (Math.hypot(q.x - px, q.z - pz) > R) return; const pts = []; for (let u = -12; u <= 18; u += 2) pts.push([q.x + u * q.tx - 4.9 * q.tz, q.z + u * q.tz + 4.9 * q.tx]); // por delante del local
+    const k = 2e6 + Math.abs(Math.round(q.x * 7 + q.z * 13)) % 90000, r = recorrido(k, pts, false, (x, z) => libre(x, z, 0.4), 3); if (r) L.push([Math.hypot(q.x - px, q.z - pz), r]); }); // en los paradores, unos pocos
+  if (!faltan) { genteX = px; genteZ = pz; genteV = sueloV; } // si falta alguno, sigue en el próximo cuadro
+  gente.poner(L.sort((a, b) => a[0] - b[0]).map(q => q[1]));
+}
+const AUTOSG = [];
+function andarGente(dt) {
+  sembrarGente(); AUTOSG.length = 0; const r = VEH[S.veh].rad; AUTOSG.push({ x: px, z: pz, tx: Math.sin(heading) * (v < 0 ? -1 : 1), tz: -Math.cos(heading) * (v < 0 ? -1 : 1), v, frente: r, atras: r }); for (const n of npcs) if (Math.hypot(n.x - px, n.z - pz) < gente.R) AUTOSG.push({ x: n.x, z: n.z, tx: Math.sin(n.giro), tz: -Math.cos(n.giro), v: n.golpe ? Math.hypot(n.vx, n.vz) : n.v, frente: n.rad, atras: n.cola || n.rad });
+  const h = S.t / 3600 % 24, hora = h < 6 ? 0.1 : h < 8 ? lerp(0.1, 1, (h - 6) / 2) : h < 20 ? 1 : lerp(1, 0.25, (h - 20) / 4); gente.andar(dt, px, pz, AUTOSG, hora * (1 - 0.55 * clamp(CL.llu + CL.nie, 0, 1))); // de noche y con lluvia hay menos
+}
+/* afueras: galpones, talleres y casas sueltas al costado de la ruta antes de entrar. Cada vez menos al alejarse */
+const ANCHO_CIU = 0.95; // la ciudad dibujada termina a esta parte del radio
+const cintaDe = pop => clamp(220 + Math.sqrt(pop) * 14, 250, 900), enAfueras = (x, z) => CIU.l.some(c => { const d = Math.hypot(x - c.x, z - c.z) - c.r * ANCHO_CIU; return d > 0 && d < cintaDe(c.pop); });
+function afueras() {
+  const REG = CIU.reg, cas = REG.col, paso = 36; if (!CIU.l.length) return;
+  for (const p of pieces.values()) {
+    if (p.e.cls > 2 || segDist(px, pz, p.xs[0], p.zs[0], p.xs[p.n], p.zs[p.n]) > 1100) continue; const a = p.e.cum[p.i] / WK, b = p.e.cum[p.i + 1] / WK, hw = ROADW[p.e.cls] / 2;
+    for (let k = Math.ceil(a / paso); k * paso < b; k++) {
+      const u = (k * paso - a) / (b - a) * p.n, q = clamp(Math.floor(u), 0, p.n - 1), f = u - q, tx = (p.xs[q + 1] - p.xs[q]) / p.sl[q], tz = (p.zs[q + 1] - p.zs[q]) / p.sl[q], rx = lerp(p.xs[q], p.xs[q + 1], f), rz = lerp(p.zs[q], p.zs[q + 1], f); if (Math.hypot(rx - px, rz - pz) > 1100) continue;
+      let D = 1e9, pop = 0; for (const c of CIU.l) { const d = Math.hypot(rx - c.x, rz - c.z) - c.r * ANCHO_CIU; if (d < D) { D = d; pop = c.pop; } } const cinta = cintaDe(pop); if (D < 12 || D > cinta) continue;
+      for (const g of [1, -1]) {
+        const H = n => hash(p.eid * 7 + k, g * 3 + 11, n), cerca = 1 - D / cinta; if (H(1) > 0.12 + 0.7 * cerca) continue;
+        const gal = H(2) < (pop > 40 ? 0.25 + 0.4 * cerca : 0.15), sx = gal ? 16 + 13 * H(3) : 8 + 4 * H(3), sz = gal ? 13 + 7 * H(4) : 7 + 3 * H(4), off = hw + (gal ? 13 : 10) + 9 * H(5) + sz / 2, x = rx - tz * off * g, z = rz + tx * off * g, rot = Math.atan2(-tz, tx);
+        if (urbEn(x, z) > 0.03 || EXPL.some(e => Math.hypot(e.x - x, e.z - z) < 75) || HIT && Math.hypot(x - HIT.cx, z - HIT.cz) < Math.min(HIT.r1, 260) || WK === 1 && zonaAt(lat0 - z / MLATK, lon0 + x / kx) > 0 || !libre(x, z, Math.hypot(sx, sz) / 2 + 1)) continue;
+        const rp = nearRoad(x, z); if (rp >= 0 && NR.d < RPw[rp] + Math.hypot(sx, sz) / 2 + 2) continue; const ap = apoyo(x, z, rot, sx, sz, 1, 3); if (!ap) continue;
+        const h = gal ? 4.6 + 2.2 * H(6) : 3.1 + 0.6 * H(6), en = 0.5 + 0.07 * Math.max(sx, sz), t = gal ? 'g1' : 'c1', m = inst[t]; if (m.n >= m.cap) return; const col = cas[Math.floor(H(7) * cas.length)];
+        put(t, x, z, rot, sx, h + en, sz, ap.y - en + 0.2); m.mesh.setColorAt(m.n - 1, col); zocalo(x, z, rot, sx, sz, ap.y - en + 0.2, ap.mn); dosAguas(x, z, rot, sx, sz, ap.y + 0.2 + h, gal ? 0.16 : 0.34, 0.5, k * 5 + g + 1, col);
+        if (gal && H(8) < 0.7 || !gal && H(8) < 0.12) { const d = sz / 2 + 0.14, lar = Math.min(6, sx * 0.5); QQ.setFromAxisAngle(YAX, rot + (g > 0 ? Math.PI : 0)); comercios.poner(MC.compose(V1.set(x + tz * d * g, ap.y + (gal ? 3.7 : 2.6), z - tx * d * g), QQ, SC.set(lar, 0.95, 0.2)), REG.idioma, [11, 3, 15, 14, 8, 11, 2, 5][Math.floor(H(9) * 8)]); } // repuestos, ferretería, lavadero, comidas, hotel...
+      }
+    }
+  }
+}
+/* siluetas: lo que queda más allá de manzanas(), hasta varios kilómetros, para que la ciudad se vea venir. Se calcula de a poco y buildProps esconde lo que ya está dibujado de cerca */
+const SIL = { lim: isMobile ? 3800 : 7000, cap: isMobile ? 3500 : 12000, l: [], key: '', x: 1e9, z: 1e9, gen: null };
+SIL.mesh = new THREE.InstancedMesh(GEO.b0, casaMat, SIL.cap); SIL.mesh.setColorAt(0, new THREE.Color(1, 1, 1)); SIL.mesh.count = 0; SIL.mesh.frustumCulled = false; scene.add(SIL.mesh);
+function* calcularSiluetas(out) {
+  const ck = Math.sqrt(WK), P = CIU.P, l = nearPlaces(curLat(), curLon(), WK > 5 ? 3 : 1).map(c => ({ c, x: LX(c.lon), z: LZ(c.lat), r: c.r * ck / WK, pop: c.pop })).filter(q => q.pop > 15 && Math.hypot(q.x - px, q.z - pz) < q.r + SIL.lim), ox = px, oz = pz;
+  for (const q of l) {
+    const G = q.c === CIU.a ? CIU : gridDe(q), REG = VIDA.regionDe(q.c.country), sem = Math.round(q.c.lat * 100) * 131 + Math.round(q.c.lon * 100), rot = Math.atan2(-G.s, G.c), cT = REG.colT || (REG.colT = REG.torres.map(c => new THREE.Color(c))), cC = REG.col || (REG.col = REG.casas.map(c => new THREE.Color(c))), n = Math.ceil((q.r + Math.hypot(G.x - q.x, G.z - q.z)) / P);
+    for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) {
+      const u = (i + 0.5) * P, w = (j + 0.5) * P, mx = G.x + u * G.c - w * G.s, mz = G.z + u * G.s + w * G.c, dc = Math.hypot(mx - q.x, mz - q.z), f = 1 - dc / q.r, d = Math.hypot(mx - ox, mz - oz); if (f < 0.05 || d > SIL.lim || d < 850 || esPlaza(i, j)) continue;
+      if (l.some(o => o !== q && 1 - Math.hypot(mx - o.x, mz - o.z) / o.r > f)) continue; if (WK === 1 && zonaAt(lat0 - mz / MLATK, lon0 + mx / kx) > 0) continue;
+      const casas = f < 0.22 + 0.5 * (1 - smooth(30, 800, q.pop)), H = k => hash(i * 7 + 3 + sem, j * 5 + 1, k); if (casas ? d > 4200 : d > 4500 && (i + j) % 2) continue;
+      const y = terrainH(mx, mz, 72); if (y < TI.water + 1) continue; let mn = y, mx_ = y; for (const [a, b] of [[45, 45], [-45, 45], [45, -45], [-45, -45]]) { const h = terrainH(mx + a, mz + b, 72); mn = Math.min(mn, h); mx_ = Math.max(mx_, h); } if (mx_ - mn > 15) { yield; continue; } // ni en laderas ni en cumbres
+      const centro = smooth(0.3, 0.75, f) * smooth(60, 1500, q.pop), barrio = 5 + 6 * smooth(20, 500, q.pop), hu = 20, B = [];
+      if (casas) for (let k = 0; k < (d < 2400 ? 7 : 3); k++) { const t = H(k + 10) * 2 - 1, e = (k & 1 ? 1 : -1) * 36; B.push(k & 2 ? [t * 36, e, 11, 9, 3.6 + 2 * H(k + 20), 0] : [e, t * 36, 9, 11, 3.6 + 2 * H(k + 20), 0]); }
+      else { const alto = k => Math.max(9.2, lerp(barrio * (0.7 + 0.6 * H(k)), (21 + 17 * H(k)) * REG.alto, centro)); B.push([-hu, 0, 42, 84, alto(1), 1], [hu + 2, -hu, 42, 42, alto(2), 1], [hu + 2, hu + 2, 42, 42, alto(3), 1]); if (centro > 0.55) for (let k = 0; k < 2; k++) if (H(k + 30) < REG.torre * 7) B.push([(k ? 1 : -1) * (22 + 12 * H(k + 40)), (H(k + 50) * 2 - 1) * 32, 21, 23, 46 + 38 * H(k + 60), 1]); }
+      for (const [a, b, sx, sz, h, t] of B) { const en = 0.5 + 0.07 * Math.max(sx, sz) + 6, pal = t ? cT : cC; out.push({ mx, mz, d, m: new THREE.Matrix4().compose(V1.set(mx + a * G.c - b * G.s, y - en, mz + a * G.s + b * G.c), QQ.setFromAxisAngle(YAX, rot), SC.set(sx, h + en, sz)), c: pal[Math.floor(H(a * 3 + b + 400) * pal.length)] }); }
+      yield;
+    }
+  }
+}
+function andarSiluetas() {
+  const key = lat0 + '|' + lon0 + '|' + WK + '|' + (CIU.a ? CIU.a.name : '') + '|' + ELEV.on;
+  if (!SIL.gen && (key !== SIL.key || Math.hypot(px - SIL.x, pz - SIL.z) > 400)) { if (key.split('|').slice(0, 3).join() !== SIL.key.split('|').slice(0, 3).join()) { SIL.l = []; ponerSiluetas(); } SIL.key = key; SIL.x = px; SIL.z = pz; SIL.out = []; SIL.gen = calcularSiluetas(SIL.out); }
+  else if (SIL.gen && key !== SIL.key) { SIL.gen = null; SIL.key = ''; return; }
+  if (!SIL.gen) return; const t = performance.now(); let n = 0; while (true) { if (SIL.gen.next().done) { SIL.gen = null; SIL.l = SIL.out.sort((a, b) => a.d - b.d); ponerSiluetas(); return; } if (++n % 8 === 0 && performance.now() - t > 1.6) return; }
+}
+function ponerSiluetas() {
+  const R = (isMobile ? 800 : 1250), m = SIL.mesh; let n = 0; for (const q of SIL.l) { if (n >= SIL.cap) break; if (CIU.a && Math.hypot(q.mx - lastPropX, q.mz - lastPropZ) < R) continue; m.setMatrixAt(n, q.m); m.setColorAt(n++, q.c); }
+  m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
 }
 /* piso de los paradores: una grilla apoyada en groundY, así el auto pisa justo lo que se ve */
 const QP = new THREE.Quaternion(); let playaMesh = null;
@@ -1433,7 +1530,7 @@ function buildProps() {
       }
     }
   }
-  manzanas(); costados(); carteles(); // al final: ya se sabe dónde quedó cada edificio
+  manzanas(); costados(); carteles(); ponerSiluetas(); // al final: ya se sabe dónde quedó cada edificio
   for (const k in inst) { const m = inst[k]; for (const q of m.parts || [m.mesh]) q.count = m.n; m.mesh.instanceMatrix.needsUpdate = true; }
 }
 
@@ -2335,7 +2432,7 @@ function loop(now) {
       elevUpdate(now); updatePieces(false); { const todo = terrainForce; updateTerrain(); updateGrass(dt); bosque.update(px, pz, todo); }
       if (frame % 3 === 0 || !nav) nav = findNav(260);
       if (propsDirty || Math.hypot(px - lastPropX, pz - lastPropZ) > 170) buildProps();
-      updateClima(dt); updateNpcs(dt); parados.acercar(px, pz);
+      updateClima(dt); updateNpcs(dt); parados.acercar(px, pz); andarSiluetas(); andarGente(dt);
       slowT -= dt; if (slowT < 0) { slowT = 0.5; updateSlowHud(); save(false); tickPlan(); const g = ENDS[S.dir]; if (hav(curLon(), curLat(), g.lon, g.lat) < 1800 * WK) { win(); } if (mapS.open && frame % 4 === 0) drawMap(); }
       if (S) updateHud();
     }
@@ -2379,7 +2476,7 @@ fetch('roads.json').then(r => r.json()).then(d => {
   const hot = migrar(window.claude && window.claude.hot && window.claude.hot.data);
   savedGame = (hot && hot.veh && VEH[hot.veh] ? hot : null) || loadLocal(); offerContinue();
   initCloud();
-  window.__game = { buildProps, solidos, VIDA, CIU, parados, comercios, senales, semiNpc, scene, camera, npcMesh, ZONA, zonaAt, get S() { return S; }, get nav() { return nav; }, pieces, npcs, edges, set v(x) { v = x; }, get v() { return v; }, pilot, togglePilot, requestStop, QUAL, applyQuality, renderer, LV, terrainH, groundY, EXPL, paradores, auto(x, z, h) { px = x; pz = z; heading = h; v = vLat = 0; camSnap = true; nav = findNav(60); }, pos: () => ({ x: px, y: carY, z: pz }), TI, TB, inst, grassMesh, flowerMesh, buildLevel, ELEV, elevAt, places, placeAt, toRoad() { const n = findNav(5000); if (n) { px = n.x; pz = n.z; nav = findNav(50); } }, teleport(lat, lon) { const sn = snapToNetwork(lat, lon); placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn); }, addTime, inst };
+  window.__game = { gente, recorridos, SIL, buildProps, solidos, VIDA, CIU, parados, comercios, senales, semiNpc, scene, camera, npcMesh, ZONA, zonaAt, get S() { return S; }, get nav() { return nav; }, pieces, npcs, edges, set v(x) { v = x; }, get v() { return v; }, pilot, togglePilot, requestStop, QUAL, applyQuality, renderer, LV, terrainH, groundY, EXPL, paradores, auto(x, z, h) { px = x; pz = z; heading = h; v = vLat = 0; camSnap = true; nav = findNav(60); }, pos: () => ({ x: px, y: carY, z: pz }), TI, TB, inst, grassMesh, flowerMesh, buildLevel, ELEV, elevAt, places, placeAt, toRoad() { const n = findNav(5000); if (n) { px = n.x; pz = n.z; nav = findNav(50); } }, teleport(lat, lon) { const sn = snapToNetwork(lat, lon); placeAt(sn.e.lat[sn.k], sn.e.lon[sn.k], sn); }, addTime, inst };
   requestAnimationFrame(loop);
 }).catch(err => { $('loadTxt').textContent = 'No se pudieron cargar las rutas. Recargá la página.'; console.error(err); });
 })();
